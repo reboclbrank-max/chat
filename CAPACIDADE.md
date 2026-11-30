@@ -1,10 +1,10 @@
 # Placar de capacidade do Chat
 
-Atualizado: `2026-11-30T21:12:06.509Z`
+Atualizado: `2026-11-30T23:58:56.935Z`
 
 Fonte operacional: `estado/operacional`; cópias em `main` podem ser históricas.
 Esta nota combina cobertura estrutural e amostras; não mede entrega ponta a ponta nem autonomia universal.
-Vigia observado: 2026-11-30T21:10:54.711Z; qualidade observada: 2026-11-30T21:12:06.049Z.
+Vigia observado: 2026-11-30T22:53:25.517Z; qualidade observada: 2026-11-30T23:58:56.561Z.
 
 **Indicador interno: 91/100.** Indicador interno de cobertura; não é resultado observável do produto, não é teste de QI, consciência nem garantia de disponibilidade.
 **Estado do canal real (tráfego controlado):** última rodada controlada: 38/38 PASS; falha ampla anterior preservada: 37/38 PASS, 1 falha(s) (provas/teste-email-r3-2026-10-18-0211.md); ainda não mede satisfação humana; reteste focado de foto mais recente: PASS (amostra única, não substitui a rodada completa).
@@ -12,7 +12,7 @@ Vigia observado: 2026-11-30T21:10:54.711Z; qualidade observada: 2026-11-30T21:12
 | Dimensão | Pontos | Evidência |
 |---|---:|---|
 | qualidade de respostas | 20/20 | 5 amostras rastreáveis, 20 questões distintas, média 100%, 0 rota(s) muda(s) |
-| confiabilidade observada | 11/20 | 9/22 itens OK; vigia recente |
+| confiabilidade observada | 11/20 | 10/22 itens OK; vigia recente |
 | resiliência e recuperação | 15/15 | vigia=sim, continuidade=sim, barreira=sim |
 | uso seguro de ferramentas | 15/15 | e-mail+Telegram=sim, pesquisa=sim, navegador público=sim |
 | autonomia verificável | 15/15 | bateria=sim, vigia=sim, testes=sim |
