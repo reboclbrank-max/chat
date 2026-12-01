@@ -13,8 +13,8 @@
     "cobertura-paginas": "node --experimental-websocket tools/cobertura-navegador.js"
   },
   "dependencies": {
-    "imapflow": "2.9.1",
-    "nodemailer": "10.3.0",
+    "imapflow": "2.12.2",
+    "nodemailer": "10.6.1",
     "nostr": "^0.2.8"
   },
   "devDependencies": {
