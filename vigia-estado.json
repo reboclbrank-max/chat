@@ -1,5 +1,5 @@
 {
- "verificado_em": "2026-12-04T14:09:21.711Z",
+ "verificado_em": "2026-12-04T14:49:29.801Z",
  "itens": {
   "Página do chat": {
    "ok": true,
@@ -115,10 +115,9 @@
    "causa": "saudavel"
   },
   "Caixa de e-mail": {
-   "ok": true,
-   "falhas": 0,
-   "causa": "saudavel",
-   "evidencia": "caixa-sem-pendencia"
+   "ok": false,
+   "falhas": 1,
+   "causa": "sonda-indisponivel"
   }
  }
 }
