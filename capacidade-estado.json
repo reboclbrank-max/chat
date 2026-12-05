@@ -1,13 +1,13 @@
 {
   "esquema": "placar-capacidade-v2",
-  "gerado_em": "2026-12-04T19:39:19.286Z",
+  "gerado_em": "2026-12-05T19:10:01.429Z",
   "evidencia": {
     "fonte_estado": "estado/operacional",
     "tipo": "cobertura_estrutural_e_amostras",
     "autonomia_universal": false,
     "entrega_ponta_a_ponta": "nao_medida_por_este_indicador",
-    "vigia_observado_em": "2026-12-04T18:33:04.698Z",
-    "qualidade_observada_em": "2026-12-04T19:39:18.822Z",
+    "vigia_observado_em": "2026-12-05T19:00:28.549Z",
+    "qualidade_observada_em": "2026-12-05T19:10:01.011Z",
     "vigia_vigente": true,
     "qualidade_vigente": false
   },

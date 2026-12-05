@@ -3,6 +3,7 @@
 Banco v1/v2 público · 10 questões por amostra · 3 rodadas × 3 rotas (frota→reserva→omni) · 🔇=infraestrutura muda, não erro de cérebro.
 Cada amostra tem identificador e IDs no `qualidade-historico.json`; reexecução da mesma amostra substitui o registro, não infla a evidência.
 
+- 2026-12-05 19:10 UTC — 10/10 (mudos: 0) · NÍVEL 2 · amostra: diaria-2026-12-05 · banco: v2 ✨ PERFEITO
 - 2026-12-04 19:39 UTC — 10/10 (mudos: 0) · NÍVEL 2 · amostra: diaria-2026-12-04 · banco: v2 ✨ PERFEITO
 - 2026-12-04 15:31 UTC — 10/10 (mudos: 0) · NÍVEL 2 · amostra: manual-47365552883 · banco: v2 ✨ PERFEITO
 - 2026-12-03 13:11 UTC — 10/10 (mudos: 0) · NÍVEL 2 · amostra: diaria-2026-12-03 · banco: v2 ✨ PERFEITO
