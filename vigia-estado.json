@@ -1,5 +1,5 @@
 {
- "verificado_em": "2026-12-07T20:55:07.222Z",
+ "verificado_em": "2026-12-07T21:35:25.784Z",
  "itens": {
   "Página do chat": {
    "ok": true,
@@ -37,10 +37,9 @@
    "evidencia": "turno-ativo"
   },
   "Bateria do cérebro": {
-   "ok": true,
-   "falhas": 0,
-   "causa": "saudavel",
-   "evidencia": "bateria-recem-executada"
+   "ok": false,
+   "falhas": 1,
+   "causa": "bateria-atrasada"
   },
   "itch Ceifalume": {
    "ok": true,
@@ -119,6 +118,11 @@
    "falhas": 0,
    "causa": "saudavel",
    "evidencia": "caixa-sem-pendencia"
+  }
+ },
+ "recuperacoes": {
+  "exame": {
+   "ultima_tentativa_em": "2026-12-07T21:35:25.784Z"
   }
  }
 }
