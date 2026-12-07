@@ -1,0 +1,27 @@
+{
+  "quando": "2026-12-07T23:37:30.373Z",
+  "origem": "ao-vivo",
+  "pr": 126,
+  "sha": "82bff94ef2ce35339066a6117bcc48609622158a",
+  "mesclada": false,
+  "mergeSha": null,
+  "titulo": "seguranca: remove chaves reais do scanner publico (env dos secrets)",
+  "barreira": "failure",
+  "arquivos": [
+    ".github/workflows/seguranca-chaves.yml",
+    "package-lock.json",
+    "tools/scanner-credenciais.js"
+  ],
+  "essenciais": [
+    ".github/workflows/seguranca-chaves.yml",
+    "package-lock.json"
+  ],
+  "hoje": {
+    "decidiria": "recusar",
+    "motivo": "fora da faixa: .github/workflows/seguranca-chaves.yml, package-lock.json, tools/scanner-credenciais.js"
+  },
+  "degrau4": {
+    "decidiria": "recusar",
+    "motivo": "fora até da faixa hipotética: .github/workflows/seguranca-chaves.yml, package-lock.json"
+  }
+}
