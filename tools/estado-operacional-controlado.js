@@ -29,8 +29,8 @@ const PERFIS = Object.freeze({
     concatenaLog: true
   }),
   evolucao: Object.freeze({
-    le: ['vigia-estado.json', 'saude-cerebro.md', 'qualidade-historico.json', 'capacidade-estado.json', 'CAPACIDADE.md'],
-    escreve: ['saude-cerebro.md', 'qualidade-historico.json', 'capacidade-estado.json', 'CAPACIDADE.md'],
+    le: ['vigia-estado.json', 'saude-cerebro.md', 'qualidade-historico.json', 'capacidade-estado.json', 'docs/CAPACIDADE.md'],
+    escreve: ['saude-cerebro.md', 'qualidade-historico.json', 'capacidade-estado.json', 'docs/CAPACIDADE.md'],
     mensagem: 'estado operacional: indicador diário'
   }),
   vigia: Object.freeze({
