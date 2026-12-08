@@ -51,7 +51,7 @@ A barreira oficial do pulso do vigia (`39006900382`) passou. A checagem operacio
 
 A geografia local foi ampliada de divisas para o conjunto completo das 27 UFs: capital, Grande Região, sigla e divisas. Os dados de capitais/regiões foram conferidos na página de divisão territorial do IBGE Educa e a validação estrutural cobre 27/27 UFs, contagem regional, capitais únicas e simetria das fronteiras. E-mail e Telegram agora respondem localmente `capital: Bahia`, perguntas naturais como “Qual a capital de Sergipe?”, `região: Nordeste` e `uf: BA`, sem rede ou motor; a integração foi testada com `fetch` deliberadamente indisponível.
 
-A auditoria também virou guarda contínua: `tools/testes/auditoria-workflows.js` exige actions fixadas por SHA, permissões explícitas, Ubuntu 24.04, ausência de `pull_request_target`, orçamento conhecido de escrita e isolamento do navegador público antes de qualquer token. O relatório por área, evidências, gargalos e limites está em `AUDITORIA-COMPLETA-2026-10-17.md`.
+A auditoria também virou guarda contínua: `tools/testes/auditoria-workflows.js` exige actions fixadas por SHA, permissões explícitas, Ubuntu 24.04, ausência de `pull_request_target`, orçamento conhecido de escrita e isolamento do navegador público antes de qualquer token. O relatório por área, evidências, gargalos e limites está em `docs/AUDITORIA-COMPLETA-2026-10-17.md`.
 
 ## Limites preservados
 
