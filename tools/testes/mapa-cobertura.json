@@ -1467,7 +1467,7 @@
       "modulosRequeridos": [],
       "modulosLidosEstaticamente": [
         ".github/PULL_REQUEST_TEMPLATE.md",
-        "AVALIACAO-HUMANA-PILOTO.md",
+        "docs/AVALIACAO-HUMANA-PILOTO.md",
         "OPERACAO-INCIDENTES.md",
         "POLITICA-RETENCAO-OPERACIONAL.md",
         "tools/email-chat.js",

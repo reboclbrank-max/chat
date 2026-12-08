@@ -37,7 +37,7 @@ ok('template exige revisão humana sem inventar proprietário ou bypass', () => 
   assert.match(template, /Não há auto-merge, bypass, force-push, promoção cega/);
 });
 ok('protocolo humano preserva a única nota literal sem completar jornadas', () => {
-  const humano = ler('AVALIACAO-HUMANA-PILOTO.md');
+  const humano = ler('docs/AVALIACAO-HUMANA-PILOTO.md');
   assert.match(humano, /Foi bom o uso/);
   assert.match(humano, /não preenche H1–H5/i);
   assert.match(humano, /não solicitar nota, tarefa, contexto ou escala/i);
