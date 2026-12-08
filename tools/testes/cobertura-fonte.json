@@ -47,7 +47,7 @@
     ".github/workflows/testar-apis.yml",
     ".github/workflows/visao-cache.yml",
     "docs/AUDITORIA-COMPLETA-2026-10-17.md",
-    "AUDITORIA-OPERACIONAL-2026-10-17.md",
+    "docs/AUDITORIA-OPERACIONAL-2026-10-17.md",
     "AVALIACAO-PROFUNDA.md",
     "INSTRUCAO-DO-INSTRUTOR.md",
     "acervo/INDICE.md",
@@ -525,7 +525,7 @@
       "citadoPor": [],
       "alcancada": false
     },
-    "AUDITORIA-OPERACIONAL-2026-10-17.md": {
+    "docs/AUDITORIA-OPERACIONAL-2026-10-17.md": {
       "categoria": "doc",
       "linhas": 62,
       "declaradoPor": [],
