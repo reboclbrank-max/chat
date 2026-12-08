@@ -1,0 +1,32 @@
+{
+  "quando": "2026-12-08T14:19:42.641Z",
+  "origem": "ao-vivo",
+  "pr": 133,
+  "sha": "0ceaa76998e883f91f91f7e80a3768a9bf93d0d1",
+  "mesclada": false,
+  "mergeSha": null,
+  "titulo": "p4 C8: GOVERNANCA-CHAT-PRIMEIRO.md → docs/",
+  "barreira": "success",
+  "arquivos": [
+    "AGENTS.md",
+    "AUTONOMIA.md",
+    "CONTINUIDADE.md",
+    "INSTRUCAO-DO-INSTRUTOR.md",
+    "OPERACAO-CENTRAL.md",
+    "README.md",
+    "acervo/pesquisas/comparacao-chat-vs-fronteira-2026-10-27.md",
+    "docs/GOVERNANCA-CHAT-PRIMEIRO.md",
+    "tools/testes/cobertura-fonte.json",
+    "tools/testes/continuidade.js",
+    "tools/testes/mapa-cobertura.json"
+  ],
+  "essenciais": [],
+  "hoje": {
+    "decidiria": "recusar",
+    "motivo": "fora da faixa: AGENTS.md, AUTONOMIA.md, CONTINUIDADE.md…"
+  },
+  "degrau4": {
+    "decidiria": "mesclar",
+    "motivo": "só arquivos não essenciais (11)"
+  }
+}
