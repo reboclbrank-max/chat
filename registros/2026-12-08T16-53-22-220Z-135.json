@@ -1,0 +1,22 @@
+{
+  "quando": "2026-12-08T16:53:22.220Z",
+  "origem": "ao-vivo",
+  "pr": 135,
+  "sha": "c11dbfaaa53b596427d9a7d4afa2a6c52bfe28ac",
+  "mesclada": false,
+  "mergeSha": null,
+  "titulo": "fix: testar-apis — precedência do await em r.text().slice (TypeError em HTTP de erro)",
+  "barreira": "success",
+  "arquivos": [
+    "tools/testar-todas-as-apis.js"
+  ],
+  "essenciais": [],
+  "hoje": {
+    "decidiria": "recusar",
+    "motivo": "fora da faixa: tools/testar-todas-as-apis.js"
+  },
+  "degrau4": {
+    "decidiria": "mesclar",
+    "motivo": "só arquivos não essenciais (1)"
+  }
+}
