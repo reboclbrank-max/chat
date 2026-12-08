@@ -48,7 +48,7 @@
     ".github/workflows/visao-cache.yml",
     "docs/AUDITORIA-COMPLETA-2026-10-17.md",
     "docs/AUDITORIA-OPERACIONAL-2026-10-17.md",
-    "AVALIACAO-PROFUNDA.md",
+    "docs/AVALIACAO-PROFUNDA.md",
     "INSTRUCAO-DO-INSTRUTOR.md",
     "acervo/INDICE.md",
     "acervo/MAPA-WORKSPACE.md",
@@ -551,7 +551,7 @@
       "citadoPor": [],
       "alcancada": true
     },
-    "AVALIACAO-PROFUNDA.md": {
+    "docs/AVALIACAO-PROFUNDA.md": {
       "categoria": "doc",
       "linhas": 95,
       "declaradoPor": [],
