@@ -46,7 +46,7 @@
     ".github/workflows/seguranca-chaves.yml",
     ".github/workflows/testar-apis.yml",
     ".github/workflows/visao-cache.yml",
-    "AUDITORIA-COMPLETA-2026-10-17.md",
+    "docs/AUDITORIA-COMPLETA-2026-10-17.md",
     "AUDITORIA-OPERACIONAL-2026-10-17.md",
     "AVALIACAO-PROFUNDA.md",
     "INSTRUCAO-DO-INSTRUTOR.md",
@@ -518,7 +518,7 @@
       "citadoPor": [],
       "alcancada": true
     },
-    "AUDITORIA-COMPLETA-2026-10-17.md": {
+    "docs/AUDITORIA-COMPLETA-2026-10-17.md": {
       "categoria": "doc",
       "linhas": 130,
       "declaradoPor": [],
