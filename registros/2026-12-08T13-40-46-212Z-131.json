@@ -1,0 +1,25 @@
+{
+  "quando": "2026-12-08T13:40:46.212Z",
+  "origem": "ao-vivo",
+  "pr": 131,
+  "sha": "2ba7d1558c1d1f6e8f91da7173feb20035f961c6",
+  "mesclada": false,
+  "mergeSha": null,
+  "titulo": "p4 C5: AVALIACAO-PROFUNDA.md → docs/",
+  "barreira": "success",
+  "arquivos": [
+    "CONTINUIDADE.md",
+    "README.md",
+    "docs/AVALIACAO-PROFUNDA.md",
+    "tools/testes/cobertura-fonte.json"
+  ],
+  "essenciais": [],
+  "hoje": {
+    "decidiria": "recusar",
+    "motivo": "fora da faixa: CONTINUIDADE.md, README.md, tools/testes/cobertura-fonte.json"
+  },
+  "degrau4": {
+    "decidiria": "mesclar",
+    "motivo": "só arquivos não essenciais (4)"
+  }
+}
