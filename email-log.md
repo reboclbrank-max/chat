@@ -523,3 +523,4 @@
 - 2026-10-26T14:09 UTC — nor***@google.com | "(assunto do dono — fica só na caixa)" → remetente não autorizado (resposta curta, sem IA)
 - 2026-11-18T23:53 UTC — tea***@everify.arena.ai | "(assunto do dono — fica só na caixa)" → remetente não autorizado (resposta curta, sem IA)
 - 2026-11-20T01:50 UTC — new***@google.com | "(assunto do dono — fica só na caixa)" → remetente não autorizado (resposta curta, sem IA)
+- 2026-12-08T02:54 UTC — goo***@google.com | "(assunto do dono — fica só na caixa)" → remetente não autorizado (resposta curta, sem IA)
