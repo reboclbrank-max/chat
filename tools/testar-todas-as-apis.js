@@ -35,7 +35,7 @@ async function testeGitHub() {
       const j = await r.json();
       registro('GitHub PAT', true, 'usuário autenticado', j.login);
     } else {
-      registro('GitHub PAT', false, `HTTP ${r.status}`, await r.text().slice(0, 100));
+      registro('GitHub PAT', false, `HTTP ${r.status}`, (await r.text()).slice(0, 100));
     }
   } catch (e) { registro('GitHub PAT', false, 'erro de conexão', e.message.slice(0, 100)); }
 }
@@ -54,7 +54,7 @@ async function testeYouTube() {
         registro('YouTube API', false, 'canal não encontrado');
       }
     } else {
-      registro('YouTube API', false, `HTTP ${r.status}`, await r.text().slice(0, 100));
+      registro('YouTube API', false, `HTTP ${r.status}`, (await r.text()).slice(0, 100));
     }
   } catch (e) { registro('YouTube API', false, 'erro de conexão', e.message.slice(0, 100)); }
 }
@@ -68,7 +68,7 @@ async function testeItch() {
       const j = await r.json();
       registro('itch.io API', true, 'perfil lido', j.user ? j.user.username : 'desconhecido');
     } else {
-      registro('itch.io API', false, `HTTP ${r.status}`, await r.text().slice(0, 100));
+      registro('itch.io API', false, `HTTP ${r.status}`, (await r.text()).slice(0, 100));
     }
   } catch (e) { registro('itch.io API', false, 'erro de conexão', e.message.slice(0, 100)); }
 }
@@ -87,7 +87,7 @@ async function testeBluesky() {
       const j = await r.json();
       registro('Bluesky', true, 'login OK', j.did ? j.did.slice(0, 40) : 'sem DID');
     } else {
-      registro('Bluesky', false, `HTTP ${r.status}`, await r.text().slice(0, 100));
+      registro('Bluesky', false, `HTTP ${r.status}`, (await r.text()).slice(0, 100));
     }
   } catch (e) { registro('Bluesky', false, 'erro de conexão', e.message.slice(0, 100)); }
 }
@@ -101,7 +101,7 @@ async function testeMastodon() {
       const j = await r.json();
       registro('Mastodon', true, 'token válido', j.username ? `@${j.username}` : 'sem username');
     } else {
-      registro('Mastodon', false, `HTTP ${r.status}`, await r.text().slice(0, 100));
+      registro('Mastodon', false, `HTTP ${r.status}`, (await r.text()).slice(0, 100));
     }
   } catch (e) { registro('Mastodon', false, 'erro de conexão', e.message.slice(0, 100)); }
 }
@@ -116,7 +116,7 @@ async function testeInstagram() {
       registro('Instagram', true, 'token válido', j.username ? `@${j.username}` : j.id);
     } else {
       const j = await r.json().catch(() => ({}));
-      registro('Instagram', false, `HTTP ${r.status}`, j.error ? j.error.message : await r.text().slice(0, 100));
+      registro('Instagram', false, `HTTP ${r.status}`, j.error ? j.error.message : (await r.text()).slice(0, 100));
     }
   } catch (e) { registro('Instagram', false, 'erro de conexão', e.message.slice(0, 100)); }
 }
@@ -131,7 +131,7 @@ async function testeThreads() {
       registro('Threads', true, 'token válido', j.username ? `@${j.username}` : j.id);
     } else {
       const j = await r.json().catch(() => ({}));
-      registro('Threads', false, `HTTP ${r.status}`, j.error ? j.error.message : await r.text().slice(0, 100));
+      registro('Threads', false, `HTTP ${r.status}`, j.error ? j.error.message : (await r.text()).slice(0, 100));
     }
   } catch (e) { registro('Threads', false, 'erro de conexão', e.message.slice(0, 100)); }
 }
@@ -145,7 +145,7 @@ async function testeDiscord() {
       const j = await r.json();
       registro('Discord', true, 'bot válido', `${j.username}#${j.discriminator}`);
     } else {
-      registro('Discord', false, `HTTP ${r.status}`, await r.text().slice(0, 100));
+      registro('Discord', false, `HTTP ${r.status}`, (await r.text()).slice(0, 100));
     }
   } catch (e) { registro('Discord', false, 'erro de conexão', e.message.slice(0, 100)); }
 }
@@ -159,7 +159,7 @@ async function testeDevto() {
       const j = await r.json();
       registro('dev.to', true, 'API key válida', Array.isArray(j) ? `${j.length} artigos` : 'sem lista');
     } else {
-      registro('dev.to', false, `HTTP ${r.status}`, await r.text().slice(0, 100));
+      registro('dev.to', false, `HTTP ${r.status}`, (await r.text()).slice(0, 100));
     }
   } catch (e) { registro('dev.to', false, 'erro de conexão', e.message.slice(0, 100)); }
 }
@@ -177,7 +177,7 @@ async function testeTumblr() {
         registro('Tumblr', false, 'resposta inválida', JSON.stringify(j).slice(0, 100));
       }
     } else {
-      registro('Tumblr', false, `HTTP ${r.status}`, await r.text().slice(0, 100));
+      registro('Tumblr', false, `HTTP ${r.status}`, (await r.text()).slice(0, 100));
     }
   } catch (e) { registro('Tumblr', false, 'erro de conexão', e.message.slice(0, 100)); }
 }
