@@ -1,0 +1,35 @@
+{
+  "quando": "2026-12-08T14:15:30.261Z",
+  "origem": "ao-vivo",
+  "pr": 129,
+  "sha": "134ff5fcbf68b5073cea2e151f50d65846a9f079",
+  "mesclada": false,
+  "mergeSha": null,
+  "titulo": "p4 C3: AUTONOMIA.md → docs/",
+  "barreira": "failure",
+  "arquivos": [
+    ".github/workflows/testes-rapidos.yml",
+    "AGENTS.md",
+    "CONTINUIDADE.md",
+    "INSTRUCAO-DO-INSTRUTOR.md",
+    "OPERACAO-CENTRAL.md",
+    "README.md",
+    "acervo/pesquisas/comparacao-chat-vs-fronteira-2026-10-27.md",
+    "docs/AUTONOMIA.md",
+    "tools/testes/central-operacional.js",
+    "tools/testes/cobertura-fonte.json",
+    "tools/testes/continuidade.js",
+    "tools/testes/mapa-cobertura.json"
+  ],
+  "essenciais": [
+    ".github/workflows/testes-rapidos.yml"
+  ],
+  "hoje": {
+    "decidiria": "recusar",
+    "motivo": "fora da faixa: .github/workflows/testes-rapidos.yml, AGENTS.md, CONTINUIDADE.md…"
+  },
+  "degrau4": {
+    "decidiria": "recusar",
+    "motivo": "fora até da faixa hipotética: .github/workflows/testes-rapidos.yml"
+  }
+}
