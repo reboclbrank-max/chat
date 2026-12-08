@@ -1,0 +1,38 @@
+{
+  "quando": "2026-12-08T13:41:17.119Z",
+  "origem": "ao-vivo",
+  "pr": 132,
+  "sha": "1df35922e5ec5aec6c6113c7fb7a757c32ee9ca9",
+  "mesclada": false,
+  "mergeSha": null,
+  "titulo": "p4 C6: CAPACIDADE.md → docs/",
+  "barreira": "success",
+  "arquivos": [
+    ".github/workflows/evolucao.yml",
+    "AUDITORIA-COMPLETA-2026-10-17.md",
+    "AUTONOMIA.md",
+    "AVALIACAO-PROFUNDA.md",
+    "CONTINUIDADE.md",
+    "OPERACAO-CENTRAL.md",
+    "README.md",
+    "chat-comandos-locais.js",
+    "docs/CAPACIDADE.md",
+    "tools/estado-operacional-controlado.js",
+    "tools/indice-capacidade.js",
+    "tools/inventario-estado-operacional.js",
+    "tools/testes/cobertura-fonte.json",
+    "tools/testes/estado-operacional-controlado.js"
+  ],
+  "essenciais": [
+    ".github/workflows/evolucao.yml",
+    "tools/estado-operacional-controlado.js"
+  ],
+  "hoje": {
+    "decidiria": "recusar",
+    "motivo": "fora da faixa: .github/workflows/evolucao.yml, AUDITORIA-COMPLETA-2026-10-17.md, AUTONOMIA.md…"
+  },
+  "degrau4": {
+    "decidiria": "recusar",
+    "motivo": "fora até da faixa hipotética: .github/workflows/evolucao.yml, tools/estado-operacional-controlado.js"
+  }
+}
