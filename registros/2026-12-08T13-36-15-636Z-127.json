@@ -1,0 +1,26 @@
+{
+  "quando": "2026-12-08T13:36:15.636Z",
+  "origem": "ao-vivo",
+  "pr": 127,
+  "sha": "ec6605973709759b4ed3f7c0f3123e5bd7e7c457",
+  "mesclada": false,
+  "mergeSha": null,
+  "titulo": "p4 C1: AUDITORIA-COMPLETA-2026-10-17.md → docs/",
+  "barreira": "success",
+  "arquivos": [
+    "AUDITORIA-OPERACIONAL-2026-10-17.md",
+    "CONTINUIDADE.md",
+    "README.md",
+    "docs/AUDITORIA-COMPLETA-2026-10-17.md",
+    "tools/testes/cobertura-fonte.json"
+  ],
+  "essenciais": [],
+  "hoje": {
+    "decidiria": "recusar",
+    "motivo": "fora da faixa: AUDITORIA-OPERACIONAL-2026-10-17.md, CONTINUIDADE.md, README.md…"
+  },
+  "degrau4": {
+    "decidiria": "mesclar",
+    "motivo": "só arquivos não essenciais (5)"
+  }
+}
