@@ -1,0 +1,22 @@
+{
+  "quando": "2026-12-08T18:12:43.184Z",
+  "origem": "ao-vivo",
+  "pr": 136,
+  "sha": "8e4171ed08b273dc834d2af6e316bf0a55bab618",
+  "mesclada": false,
+  "mergeSha": null,
+  "titulo": "testar-apis: endpoint adequado ao token ghs_ + assinatura OAuth1 real do X",
+  "barreira": "success",
+  "arquivos": [
+    "tools/testar-todas-as-apis.js"
+  ],
+  "essenciais": [],
+  "hoje": {
+    "decidiria": "recusar",
+    "motivo": "fora da faixa: tools/testar-todas-as-apis.js"
+  },
+  "degrau4": {
+    "decidiria": "mesclar",
+    "motivo": "só arquivos não essenciais (1)"
+  }
+}
