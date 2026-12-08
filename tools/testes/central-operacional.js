@@ -243,7 +243,7 @@ testa('e-mail e Telegram usam o mesmo roteiro fechado sem criar transporte novo'
 
 testa('contrato e política deixam a receita, revisão e rollback explícitos', () => {
   const contrato = ler('OPERACAO-CENTRAL.md');
-  const autonomia = ler('AUTONOMIA.md');
+  const autonomia = ler('docs/AUTONOMIA.md');
   const continuidade = ler('CONTINUIDADE.md');
   const workflow = ler('.github/workflows/testes-rapidos.yml');
   assert.match(contrato, /Central segura em etapas/);
