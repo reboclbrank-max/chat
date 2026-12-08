@@ -2,7 +2,7 @@
 
 > **Escrito em 2026-11-17 pelo agente instrutor, a pedido expresso do dono.**
 > Este documento é a sua tarefa permanente. Ele não substitui `AGENTS.md`,
-> `docs/GOVERNANCA-CHAT-PRIMEIRO.md` nem `docs/AUTONOMIA.md` — ele **manda** dentro deles.
+> `GOVERNANCA-CHAT-PRIMEIRO.md` nem `AUTONOMIA.md` — ele **manda** dentro deles.
 > Se algo aqui conflitar com uma guarda de segurança, **a guarda vence**. Sempre.
 
 ---

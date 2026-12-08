@@ -49,7 +49,7 @@
     "docs/AUDITORIA-COMPLETA-2026-10-17.md",
     "docs/AUDITORIA-OPERACIONAL-2026-10-17.md",
     "docs/AVALIACAO-PROFUNDA.md",
-    "INSTRUCAO-DO-INSTRUTOR.md",
+    "docs/INSTRUCAO-DO-INSTRUTOR.md",
     "acervo/INDICE.md",
     "acervo/MAPA-WORKSPACE.md",
     "acervo/arquivo/rodada-101-102/agente-desativados.json",
@@ -591,7 +591,7 @@
       "citadoPor": [],
       "alcancada": true
     },
-    "INSTRUCAO-DO-INSTRUTOR.md": {
+    "docs/INSTRUCAO-DO-INSTRUTOR.md": {
       "categoria": "doc",
       "linhas": 273,
       "declaradoPor": [],

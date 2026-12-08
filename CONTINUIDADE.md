@@ -93,7 +93,7 @@ dívida de falso positivo é a maior da casa.
 sem pausa** para o Chat, com um instrutor externo auditando cada entrega na fonte (API, log de
 run, conteúdo do `main`) e não no relatório. O pedido literal foi "trabalho máximo, cada vez
 mais e melhor, fazendo o chat melhorar cada vez mais". Isso deixou de ser intenção e virou
-documento: **`INSTRUCAO-DO-INSTRUTOR.md`** (novo) define metodologia, as cinco classes de
+documento: **`docs/INSTRUCAO-DO-INSTRUTOR.md`** (novo) define metodologia, as cinco classes de
 defeito a caçar, a fila permanente e o critério de auditoria; `AGENTS.md` ganhou a seção de
 topo que obriga a leitura antes de qualquer ação.
 
@@ -113,7 +113,7 @@ a conciliação recusava por isso) e alerta que não age (token crítico gravado
 enquanto a publicação insistia com a credencial morta). **Nenhum desses aparecia em teste de
 processo único.** Ficam registrados aqui porque são o mapa do que procurar neste repositório.
 
-**Arquivos afetados.** `INSTRUCAO-DO-INSTRUTOR.md` (novo), `AGENTS.md` (seção de topo +
+**Arquivos afetados.** `docs/INSTRUCAO-DO-INSTRUTOR.md` (novo), `AGENTS.md` (seção de topo +
 referência), este documento.
 
 **O que foi preservado.** Nenhuma linha de código de produção foi alterada por esta entrada.
@@ -133,7 +133,7 @@ código quando alguém lê o placar sem ler a causa.
 vistos **falhando** — a dívida de falso positivo; (b) quantos módulos com estado de módulo
 (`let cache`, variável global) têm teste de persistência **em processo separado**; (c) quais
 alertas do Chat mudam algum comportamento. Cada um desses é um item da fila de
-`INSTRUCAO-DO-INSTRUTOR.md` §6.
+`docs/INSTRUCAO-DO-INSTRUTOR.md` §6.
 
 **Próximo ciclo (definido, não sugerido).** Medir a bateria, mapear os contratos que nunca
 falharam, escolher **um**, sabotar o código que ele deveria proteger e consertar o contrato
