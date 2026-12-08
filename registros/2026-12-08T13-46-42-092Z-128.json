@@ -1,0 +1,23 @@
+{
+  "quando": "2026-12-08T13:46:42.092Z",
+  "origem": "ao-vivo",
+  "pr": 128,
+  "sha": "9fc89730ba02cea991db267bcf3f58b224cd8951",
+  "mesclada": false,
+  "mergeSha": null,
+  "titulo": "p4 C2: AUDITORIA-OPERACIONAL-2026-10-17.md → docs/",
+  "barreira": "success",
+  "arquivos": [
+    "docs/AUDITORIA-OPERACIONAL-2026-10-17.md",
+    "tools/testes/cobertura-fonte.json"
+  ],
+  "essenciais": [],
+  "hoje": {
+    "decidiria": "recusar",
+    "motivo": "fora da faixa: tools/testes/cobertura-fonte.json"
+  },
+  "degrau4": {
+    "decidiria": "mesclar",
+    "motivo": "só arquivos não essenciais (2)"
+  }
+}
