@@ -1,0 +1,25 @@
+{
+  "quando": "2026-12-08T15:28:52.505Z",
+  "origem": "ao-vivo",
+  "pr": 134,
+  "sha": "a7b77b454a7d1df9b9a0a7d2a3ea4c730e5425b9",
+  "mesclada": true,
+  "mergeSha": "367b8b0fef3596fda5d0cfaae8e5d22fece9179a",
+  "titulo": "p4 C9: INSTRUCAO-DO-INSTRUTOR.md → docs/",
+  "barreira": "success",
+  "arquivos": [
+    "AGENTS.md",
+    "CONTINUIDADE.md",
+    "docs/INSTRUCAO-DO-INSTRUTOR.md",
+    "tools/testes/cobertura-fonte.json"
+  ],
+  "essenciais": [],
+  "hoje": {
+    "decidiria": "recusar",
+    "motivo": "PR não está aberta"
+  },
+  "degrau4": {
+    "decidiria": "mesclar",
+    "motivo": "só arquivos não essenciais (4)"
+  }
+}
