@@ -53,7 +53,7 @@ on:
       - 'tools/**/*.py'
       - 'tools/**/*.sh'
       - 'CONTINUIDADE.md'
-      - 'AUTONOMIA.md'
+      - 'docs/AUTONOMIA.md'
       - 'OPERACAO-CENTRAL.md'
       - 'OPERACAO-INCIDENTES.md'
       - 'POLITICA-RETENCAO-OPERACIONAL.md'

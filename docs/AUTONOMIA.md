@@ -12,7 +12,7 @@ A meta operacional é: confirmação/atendimento tão rápido quanto a infraestr
 
 O dono definiu em 20/10/2026 que o Chat deve ser o trabalhador principal. A casa usa primeiro as capacidades, memória e fluxos existentes deste sistema; agentes externos são apoio após resultado/limitação observável, não uma segunda casa que duplica o trabalho. Eles podem diagnosticar falha, corrigir erro, validar guardas e acrescentar ideias depois do que o Chat fez.
 
-Esta ordem não remove limites de custo, segurança, privacidade ou revisão humana. Uma indisponibilidade confirmada, tarefa fora de capacidade ou ordem direta do dono permite suporte externo proporcional. O contrato de persistência e responsabilidades está em [`GOVERNANCA-CHAT-PRIMEIRO.md`](GOVERNANCA-CHAT-PRIMEIRO.md).
+Esta ordem não remove limites de custo, segurança, privacidade ou revisão humana. Uma indisponibilidade confirmada, tarefa fora de capacidade ou ordem direta do dono permite suporte externo proporcional. O contrato de persistência e responsabilidades está em [`GOVERNANCA-CHAT-PRIMEIRO.md`](../GOVERNANCA-CHAT-PRIMEIRO.md).
 
 ## O que pode operar sem nova confirmação
 
@@ -86,7 +86,7 @@ Uma proposta sem teste, uma mudança sensível ou código que só “parece func
 
 ## Central segura em etapas (21/10/2026)
 
-O dono escolheu que o Chat assuma progressivamente a coordenação das tarefas hoje feitas com apoio de agente, mas pelo modelo **Central segura em etapas**. As etapas 1, 2A, 2B e 3A e a consulta somente-leitura estão descritas em [`OPERACAO-CENTRAL.md`](OPERACAO-CENTRAL.md): o mapa fechado aparece nos três canais; na página com acesso protegido há quatro pontes estreitas e auditáveis, `!testarchat`, `!prepararchat`, `!dossiechat` e `!reforcardossie`, além de `!statuscentral` que só observa a barreira fixa.
+O dono escolheu que o Chat assuma progressivamente a coordenação das tarefas hoje feitas com apoio de agente, mas pelo modelo **Central segura em etapas**. As etapas 1, 2A, 2B e 3A e a consulta somente-leitura estão descritas em [`OPERACAO-CENTRAL.md`](../OPERACAO-CENTRAL.md): o mapa fechado aparece nos três canais; na página com acesso protegido há quatro pontes estreitas e auditáveis, `!testarchat`, `!prepararchat`, `!dossiechat` e `!reforcardossie`, além de `!statuscentral` que só observa a barreira fixa.
 
 Cada ponte aceita apenas o comando exato, chama um workflow literal deste repositório em `main` e não recebe texto livre, caminho, URL, ref, patch ou nome de workflow. Modo somente-local, acesso ausente e pedido em voo as bloqueiam. `!statuscentral` só faz `GET` literal do run mais recente de `testes-rapidos.yml@main` e retorna estado fechado, sem logs, dispatch, retry ou persistência. `!testarchat` pede a barreira existente; `!prepararchat` pede somente a auditoria interna fixa de cinco guardas e devolve `pronto_para_revisao` ou `bloqueado` no resumo sanitizado do run. `!dossiechat` tem freio local em memória de 24 horas e só pode, depois das mesmas cinco guardas, criar um ramo novo com um único dossiê estático sanitizado. `!reforcardossie` também tem freio local de 24 horas e só pode preparar o catálogo congelado `reforco_dossie_escopo_v1`: um patch literal no workflow/teste do dossiê e um relatório em ramo isolado. Nenhum pedido confirma êxito, criação de ramo, publicação, disponibilidade ou promoção de código.
 

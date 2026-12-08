@@ -4,7 +4,7 @@
 **Escolha do dono:** Central segura em etapas (`gradual_seguro`).
 **Objetivo:** transferir para o Chat, progressivamente, a coordenação de tarefas hoje assistidas externamente, sem transformar a página em executor genérico nem ampliar segredo, custo, publicação ou promoção automática.
 
-Este contrato complementa `AGENTS.md`, `AUTONOMIA.md`, `GOVERNANCA-CHAT-PRIMEIRO.md` e `CONTINUIDADE.md`. Em conflito, prevalece a guarda mais restritiva.
+Este contrato complementa `AGENTS.md`, `docs/AUTONOMIA.md`, `GOVERNANCA-CHAT-PRIMEIRO.md` e `CONTINUIDADE.md`. Em conflito, prevalece a guarda mais restritiva.
 
 ## 1. Mapa fechado e entradas autorizadas
 
