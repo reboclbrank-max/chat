@@ -1,0 +1,32 @@
+{
+  "quando": "2026-12-08T14:56:16.112Z",
+  "origem": "ao-vivo",
+  "pr": 130,
+  "sha": "743d14dece60f50377067037ea38745f4d92e4d4",
+  "mesclada": true,
+  "mergeSha": "ba801a24b9f9fdcf96107e25414f3de937ea749b",
+  "titulo": "p4 C4: AVALIACAO-HUMANA-PILOTO.md → docs/",
+  "barreira": "success",
+  "arquivos": [
+    ".github/workflows/testes-rapidos.yml",
+    "AVALIACAO-PROFUNDA.md",
+    "CONTINUIDADE.md",
+    "README.md",
+    "docs/AVALIACAO-HUMANA-PILOTO.md",
+    "provas/auditoria-pratica-2026-10-18-1439.md",
+    "tools/testes/cobertura-fonte.json",
+    "tools/testes/mapa-cobertura.json",
+    "tools/testes/operacao-incidentes.js"
+  ],
+  "essenciais": [
+    ".github/workflows/testes-rapidos.yml"
+  ],
+  "hoje": {
+    "decidiria": "recusar",
+    "motivo": "PR não está aberta"
+  },
+  "degrau4": {
+    "decidiria": "recusar",
+    "motivo": "fora até da faixa hipotética: .github/workflows/testes-rapidos.yml"
+  }
+}
