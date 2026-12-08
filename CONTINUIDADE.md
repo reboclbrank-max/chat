@@ -210,7 +210,7 @@ Além deste arquivo público, registre a decisão relevante na memória privada 
 
 O Chat é o executor principal da casa. Para uma tarefa dentro da capacidade já aprovada, o primeiro passo é usar/consultar o fluxo e o estado do Chat; um agente externo não duplica a tarefa só para parecer mais rápido. Depois da execução ou de uma limitação sanitizada do Chat, o agente externo pode apoiar com diagnóstico, correção, teste, segurança e ideias novas. Falha confirmada, tarefa fora de capacidade ou ordem direta do dono são as exceções.
 
-Material reutilizável e público/sanitizado pertence a este repositório; decisão e contexto privado pertencem à Base; segredo, conteúdo de conversa, anexo e dado pessoal continuam fora dos dois. O workspace temporário de qualquer agente não é fonte de verdade. Leia [`GOVERNANCA-CHAT-PRIMEIRO.md`](GOVERNANCA-CHAT-PRIMEIRO.md) para a divisão completa, limites e pinos atuais.
+Material reutilizável e público/sanitizado pertence a este repositório; decisão e contexto privado pertencem à Base; segredo, conteúdo de conversa, anexo e dado pessoal continuam fora dos dois. O workspace temporário de qualquer agente não é fonte de verdade. Leia [`docs/GOVERNANCA-CHAT-PRIMEIRO.md`](docs/GOVERNANCA-CHAT-PRIMEIRO.md) para a divisão completa, limites e pinos atuais.
 
 **Sinal de continuidade (20/10):** a mensagem explícita do dono “continue trabalhando” autoriza o próximo corte seguro dentro dessas guardas, com consenso operacional documentado, testes, commit/push e registro na Base. Não cria execução entre mensagens nem libera gasto, segredo, ação pública sensível, irreversibilidade, cron adicional, dispatch manual ou tráfego fabricado. A porta de continuidade cobre esse contrato de forma explícita (9/9 nesta revisão).
 
