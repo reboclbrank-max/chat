@@ -1,0 +1,23 @@
+{
+  "quando": "2026-12-09T20:08:45.627Z",
+  "origem": "ao-vivo",
+  "pr": 144,
+  "sha": "d004bc0f6ed54e0397653b0c440810fdf5eea0ea",
+  "mesclada": false,
+  "mergeSha": null,
+  "titulo": "Scanner: `pat` reconhece meu_pat/pat_token sem casar em path (v2)",
+  "barreira": "success",
+  "arquivos": [
+    "tools/scanner-credenciais.js",
+    "tools/testes/scanner-contexto-pat.js"
+  ],
+  "essenciais": [],
+  "hoje": {
+    "decidiria": "recusar",
+    "motivo": "fora da faixa: tools/scanner-credenciais.js, tools/testes/scanner-contexto-pat.js"
+  },
+  "degrau4": {
+    "decidiria": "mesclar",
+    "motivo": "só arquivos não essenciais (2)"
+  }
+}
