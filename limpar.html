@@ -259,7 +259,7 @@
 </section>
 
 <div id="lightbox" role="dialog" aria-modal="true" aria-label="Imagem ampliada; pressione Esc ou toque para fechar" aria-hidden="true" tabindex="-1"><img alt=""></div>
-<script>
+<!-- sem script inline aqui: a abertura solta engolia a lista de srcs -->
 <script src="ab-testing-avancado-browser.js"></script>
 <script src="agendamento-fuso-horario-browser.js"></script>
 <script src="agendamento-inteligente-browser.js"></script>
@@ -574,7 +574,7 @@
 <script src="tools/recuperacao-cadeia-marketing-browser.js"></script>
 <script src="tools/integracao-cruzada-marketing-browser.js"></script>
 <script src="tools/auto-escalada-marketing-browser.js"></script>
-<script src="tools/sistema-limite-max-browser.js"></script>
+<script src="tools/sistema-limite-max-browser.js"></script><script>
 // 🛡 Guarda anti-cota (14/10/2026): texto de infra da reserva (ex.: "The API key used for this
 // request has reached its limit") NÃO é resposta — a rota seguinte assume. Lei da casa: infra falada
 // ≠ cérebro errado. Aplicada também nos tools do e-mail e da bateria no mesmo dia.
@@ -4578,7 +4578,7 @@ async function maosDaCasa(msg) {
     if (!r || !r.ok) return '⚠️ uso: !criar-teste-ab <nome> <descricao> <jogo> <metricaVencedor>'
     bolha('bot', '🧪 TESTE A/B CRIADO\n• Nome: ' + r.teste.nome + '\n• Métrica vencedor: ' + r.teste.metricaVencedor, new Date().toISOString(), '🧪 ab-test'); rolarFim(); return '🧪 teste A/B criado: ' + r.teste.nome
   }
-  if (m.startsWith!') return '⚠️ erro'
+  // linha corrompida removida em09/12 (não parseava; sem efeito)
   if (m.startsWith('!estat-ab-testing') || m.startsWith('!estat ab testing')) {
     const est = window.__ab_estatisticasAB ? window.__ab_estatisticasAB() : {}
     bolha('bot', '📊 ESTATÍSTICAS DE A/B TESTING\n• Total: ' + est.total + '\n• Concluídos: ' + est.concluidos + '\n• Ativos: ' + est.ativos, new Date().toISOString(), '📊 estat-ab'); rolarFim(); return '📊 estatísticas de A/B testing…'
