@@ -29,15 +29,27 @@ async function busca(url, opcoes = {}) {
 async function testeGitHub() {
   try {
     const token = process.env.GITHUB_TOKEN;
-    if (!token) { registro('GitHub PAT', false, 'sem segredo GITHUB_TOKEN'); return; }
-    const r = await busca('https://api.github.com/user', { headers: { Authorization: `Bearer ${token}` } });
+    if (!token) { registro('GitHub token', false, 'sem segredo GITHUB_TOKEN'); return; }
+    // Diagnóstico do403 (08/12): o workflow passa o token AUTOMÁTICO (ghs_,
+    // instalação do repositório) — ele não tem identidade de usuário, então
+    // /user devolve403 por design. O teste usa o endpoint adequado ao TIPO de
+    // token (repositório próprio para ghs_, /user para PAT) — sem substituir
+    // automaticamente por PAT amplo (ordem do dono).
+    const automatico = token.startsWith('ghs_');
+    const url = automatico
+      ? 'https://api.github.com/repos/reboclbrank-max/chat'
+      : 'https://api.github.com/user';
+    const rotulo = automatico ? 'GitHub token do repositório' : 'GitHub PAT';
+    const r = await busca(url, { headers: { Authorization: `Bearer ${token}` } });
     if (r.ok) {
       const j = await r.json();
-      registro('GitHub PAT', true, 'usuário autenticado', j.login);
+      registro(rotulo, true,
+               automatico ? 'repositório acessível (token de instalação)' : 'usuário autenticado',
+               automatico ? (j.full_name || 'ok') : j.login);
     } else {
-      registro('GitHub PAT', false, `HTTP ${r.status}`, await r.text().slice(0, 100));
+      registro(rotulo, false, `HTTP ${r.status}`, (await r.text()).slice(0, 100));
     }
-  } catch (e) { registro('GitHub PAT', false, 'erro de conexão', e.message.slice(0, 100)); }
+  } catch (e) { registro('GitHub token', false, 'erro de conexão', e.message.slice(0, 100)); }
 }
 
 async function testeYouTube() {
@@ -54,7 +66,7 @@ async function testeYouTube() {
         registro('YouTube API', false, 'canal não encontrado');
       }
     } else {
-      registro('YouTube API', false, `HTTP ${r.status}`, await r.text().slice(0, 100));
+      registro('YouTube API', false, `HTTP ${r.status}`, (await r.text()).slice(0, 100));
     }
   } catch (e) { registro('YouTube API', false, 'erro de conexão', e.message.slice(0, 100)); }
 }
@@ -68,7 +80,7 @@ async function testeItch() {
       const j = await r.json();
       registro('itch.io API', true, 'perfil lido', j.user ? j.user.username : 'desconhecido');
     } else {
-      registro('itch.io API', false, `HTTP ${r.status}`, await r.text().slice(0, 100));
+      registro('itch.io API', false, `HTTP ${r.status}`, (await r.text()).slice(0, 100));
     }
   } catch (e) { registro('itch.io API', false, 'erro de conexão', e.message.slice(0, 100)); }
 }
@@ -87,7 +99,7 @@ async function testeBluesky() {
       const j = await r.json();
       registro('Bluesky', true, 'login OK', j.did ? j.did.slice(0, 40) : 'sem DID');
     } else {
-      registro('Bluesky', false, `HTTP ${r.status}`, await r.text().slice(0, 100));
+      registro('Bluesky', false, `HTTP ${r.status}`, (await r.text()).slice(0, 100));
     }
   } catch (e) { registro('Bluesky', false, 'erro de conexão', e.message.slice(0, 100)); }
 }
@@ -101,7 +113,7 @@ async function testeMastodon() {
       const j = await r.json();
       registro('Mastodon', true, 'token válido', j.username ? `@${j.username}` : 'sem username');
     } else {
-      registro('Mastodon', false, `HTTP ${r.status}`, await r.text().slice(0, 100));
+      registro('Mastodon', false, `HTTP ${r.status}`, (await r.text()).slice(0, 100));
     }
   } catch (e) { registro('Mastodon', false, 'erro de conexão', e.message.slice(0, 100)); }
 }
@@ -116,7 +128,7 @@ async function testeInstagram() {
       registro('Instagram', true, 'token válido', j.username ? `@${j.username}` : j.id);
     } else {
       const j = await r.json().catch(() => ({}));
-      registro('Instagram', false, `HTTP ${r.status}`, j.error ? j.error.message : await r.text().slice(0, 100));
+      registro('Instagram', false, `HTTP ${r.status}`, j.error ? j.error.message : (await r.text()).slice(0, 100));
     }
   } catch (e) { registro('Instagram', false, 'erro de conexão', e.message.slice(0, 100)); }
 }
@@ -131,7 +143,7 @@ async function testeThreads() {
       registro('Threads', true, 'token válido', j.username ? `@${j.username}` : j.id);
     } else {
       const j = await r.json().catch(() => ({}));
-      registro('Threads', false, `HTTP ${r.status}`, j.error ? j.error.message : await r.text().slice(0, 100));
+      registro('Threads', false, `HTTP ${r.status}`, j.error ? j.error.message : (await r.text()).slice(0, 100));
     }
   } catch (e) { registro('Threads', false, 'erro de conexão', e.message.slice(0, 100)); }
 }
@@ -145,7 +157,7 @@ async function testeDiscord() {
       const j = await r.json();
       registro('Discord', true, 'bot válido', `${j.username}#${j.discriminator}`);
     } else {
-      registro('Discord', false, `HTTP ${r.status}`, await r.text().slice(0, 100));
+      registro('Discord', false, `HTTP ${r.status}`, (await r.text()).slice(0, 100));
     }
   } catch (e) { registro('Discord', false, 'erro de conexão', e.message.slice(0, 100)); }
 }
@@ -159,7 +171,7 @@ async function testeDevto() {
       const j = await r.json();
       registro('dev.to', true, 'API key válida', Array.isArray(j) ? `${j.length} artigos` : 'sem lista');
     } else {
-      registro('dev.to', false, `HTTP ${r.status}`, await r.text().slice(0, 100));
+      registro('dev.to', false, `HTTP ${r.status}`, (await r.text()).slice(0, 100));
     }
   } catch (e) { registro('dev.to', false, 'erro de conexão', e.message.slice(0, 100)); }
 }
@@ -177,7 +189,7 @@ async function testeTumblr() {
         registro('Tumblr', false, 'resposta inválida', JSON.stringify(j).slice(0, 100));
       }
     } else {
-      registro('Tumblr', false, `HTTP ${r.status}`, await r.text().slice(0, 100));
+      registro('Tumblr', false, `HTTP ${r.status}`, (await r.text()).slice(0, 100));
     }
   } catch (e) { registro('Tumblr', false, 'erro de conexão', e.message.slice(0, 100)); }
 }
@@ -193,6 +205,29 @@ async function testeNostr() {
   } catch (e) { registro('Nostr', false, 'erro', e.message.slice(0, 100)); }
 }
 
+// OAuth1.0a (RFC5849): header com assinatura HMAC-SHA1 sobre a base string.
+// Percent-encoding RFC3986 (após encodeURIComponent, os reservados !'()* viram %XX).
+function assinaturaOAuth1({ apiKey, apiSecret, accessToken, accessTokenSecret, metodo, url }) {
+  const crypto = require('crypto');
+  const enc = (s) => encodeURIComponent(s).replace(
+    /[!'()*]/g, (c) => '%' + c.charCodeAt(0).toString(16).toUpperCase());
+  const params = {
+    oauth_consumer_key: apiKey,
+    oauth_nonce: crypto.randomBytes(16).toString('hex'),
+    oauth_signature_method: 'HMAC-SHA1',
+    oauth_timestamp: String(Math.floor(Date.now() / 1000)),
+    oauth_token: accessToken,
+    oauth_version: '1.0',
+  };
+  const pares = Object.entries(params)
+    .map(([k, v]) => `${enc(k)}=${enc(v)}`).sort().join('&');
+  const base = [metodo.toUpperCase(), enc(url), enc(pares)].join('&');
+  const chave = `${enc(apiSecret)}&${enc(accessTokenSecret)}`;
+  const assinatura = crypto.createHmac('sha1', chave).update(base).digest('base64');
+  return 'OAuth ' + Object.entries({ ...params, oauth_signature: assinatura })
+    .map(([k, v]) => `${enc(k)}="${enc(v)}"`).join(',');
+}
+
 async function testeX() {
   try {
     const apiKey = process.env.X_API_KEY;
@@ -203,20 +238,24 @@ async function testeX() {
       registro('X (Twitter)', false, 'sem X_API_KEY / X_API_SECRET / X_ACCESS_TOKEN / X_ACCESS_TOKEN_SECRET');
       return;
     }
-    // Verificar credenciais via verify credentials (GET /2/users/me)
+    // Verificar credenciais via verify credentials (GET /2/users/me).
+    // Bug corrigido (08/12): o header anterior NÃO levava oauth_signature —
+    // OAuth1 exige HMAC-SHA1 sobre a base string, então o401 era garantido
+    // mesmo com credenciais boas. Agora a assinatura é computada de verdade.
     const r = await busca('https://api.twitter.com/2/users/me', {
       headers: {
-        Authorization: `OAuth oauth_consumer_key="${encodeURIComponent(apiKey)}",oauth_token="${encodeURIComponent(accessToken)}",oauth_signature_method="HMAC-SHA1",oauth_timestamp="${Math.floor(Date.now()/1000)}",oauth_nonce="${Math.random().toString(36).substring(2,18)}",oauth_version="1.0"`,
+        Authorization: assinaturaOAuth1({
+          apiKey, apiSecret, accessToken, accessTokenSecret,
+          metodo: 'GET', url: 'https://api.twitter.com/2/users/me' }),
         'User-Agent': 'rebocl-testar-apis/1',
       },
       signal: AbortSignal.timeout(30000),
     });
-    // Este endpoint precisa de assinatura OAuth completa; se falhar por assinatura, apenas confirmamos que as credenciais existem
     if (r.ok) {
       const j = await r.json();
       registro('X (Twitter)', true, 'conta verificada', j.data ? j.data.username : 'ok');
     } else if (r.status === 401) {
-      registro('X (Twitter)', false, 'credenciais inválidas (HTTP 401)');
+      registro('X (Twitter)', false, 'assinatura recusada ou credencial inválida (HTTP401) — impedimento: exige o portal do desenvolvedor X (ação do dono)');
     } else {
       registro('X (Twitter)', true, 'credenciais configuradas (API respondeu)', `HTTP ${r.status}`);
     }

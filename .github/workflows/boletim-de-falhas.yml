@@ -1,0 +1,37 @@
+name: Boletim de falhas (24h)
+# 📊 acompanha falhas e oportunidades ao longo do tempo, aproveitando a
+# infraestrutura já existente do chat (Actions + secret GHPAT + issues).
+# Consumo: repo público → Actions gratuito; <1 min/dia; ~25 chamadas de API
+# (limite5000/h). Duplicação evitada por cron único (23 9 * * * — vaga
+# conferida contra os6 crons existentes) + concurrency group. A issue é
+# atualizada de forma idempotente (mesma issue, seções novas no topo).
+# Observação honesta: schedules do GitHub pausam após60 dias sem atividade
+# no repositório — a bateria diária (evolucao.yml) mantém atividade.
+on:
+  schedule:
+    - cron: '23 9 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  issues: write
+
+concurrency:
+  group: boletim-falhas
+  cancel-in-progress: false
+
+jobs:
+  boletim:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5
+        with:
+          node-version: '22'
+      - name: Varre repositórios e publica/atualiza a issue-boletim
+        env:
+          BOLETIM_REPO: agente
+          GHPAT: ${{ secrets.GHPAT }}
+          GITHUB_TOKEN: ${{ github.token }}
+        run: node tools/boletim-de-falhas.js

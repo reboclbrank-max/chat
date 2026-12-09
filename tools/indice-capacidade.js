@@ -235,7 +235,7 @@ function markdown(placar) {
 function salvar() {
   const placar = avaliar();
   fs.writeFileSync(path.join(RAIZ, 'capacidade-estado.json'), JSON.stringify(placar, null, 2) + '\n');
-  fs.writeFileSync(path.join(RAIZ, 'CAPACIDADE.md'), markdown(placar));
+  fs.writeFileSync(path.join(RAIZ, 'docs/CAPACIDADE.md'), markdown(placar));
   console.log(`placar de capacidade: ${placar.total_em_100}/100`);
   return placar;
 }
