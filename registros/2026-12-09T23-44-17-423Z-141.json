@@ -1,0 +1,24 @@
+{
+  "quando": "2026-12-09T23:44:17.423Z",
+  "origem": "ao-vivo",
+  "pr": 141,
+  "sha": "ecbac2ed2697c0022bc3246080f2b47d0c110a99",
+  "mesclada": false,
+  "mergeSha": null,
+  "titulo": "Parte C — workflows e continuidade (divisão de #119)",
+  "barreira": "success",
+  "arquivos": [
+    "CONTINUIDADE.md",
+    "tools/testes/roda-testes.js",
+    "tools/testes/scanner-credenciais.js"
+  ],
+  "essenciais": [],
+  "hoje": {
+    "decidiria": "recusar",
+    "motivo": "PR em rascunho"
+  },
+  "degrau4": {
+    "decidiria": "mesclar",
+    "motivo": "só arquivos não essenciais (3)"
+  }
+}
