@@ -1,0 +1,25 @@
+{
+  "quando": "2026-12-09T15:37:04.826Z",
+  "origem": "ao-vivo",
+  "pr": 138,
+  "sha": "3023ff4de5591096994acc954ad894984d7f57e0",
+  "mesclada": true,
+  "mergeSha": "3fc747574654ea0da5ca5132ab1012aba1773d57",
+  "titulo": "boletim: alvo do boletim em agente (chat sem issues → 410)",
+  "barreira": "success",
+  "arquivos": [
+    ".github/workflows/boletim-de-falhas.yml",
+    "tools/boletim-de-falhas.js"
+  ],
+  "essenciais": [
+    ".github/workflows/boletim-de-falhas.yml"
+  ],
+  "hoje": {
+    "decidiria": "recusar",
+    "motivo": "PR não está aberta"
+  },
+  "degrau4": {
+    "decidiria": "recusar",
+    "motivo": "fora até da faixa hipotética: .github/workflows/boletim-de-falhas.yml"
+  }
+}
