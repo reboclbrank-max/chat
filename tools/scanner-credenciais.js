@@ -201,7 +201,9 @@ function gerarRelatorio() {
       linhas.push(`- **Arquivo:** \`${a.arquivo}:${a.linha}\``);
       linhas.push(`  - Tipo: ${a.tipo}`);
       linhas.push(`  - Hash SHA-256: \`${a.hash}\``);
-      linhas.push(`  - Trecho: ${a.trecho}...`);
+      // Regra1 (correção09/12): o valor nunca aparece — nem no relatório nem no
+      // step summary público do workflow. Só arquivo:linha + hash.
+      linhas.push('  - Trecho: [oculto — valor nunca impresso; use o hash acima]');
       linhas.push('');
     }
     linhas.push('## Ação necessária');
