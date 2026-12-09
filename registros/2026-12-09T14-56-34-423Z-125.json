@@ -1,0 +1,26 @@
+{
+  "quando": "2026-12-09T14:56:34.423Z",
+  "origem": "ao-vivo",
+  "pr": 125,
+  "sha": "b660c99002f953a98a2bac671134c4f427793ff7",
+  "mesclada": false,
+  "mergeSha": null,
+  "titulo": "deps: bump the bibliotecas-do-turno group across 1 directory with 2 updates",
+  "barreira": "success",
+  "arquivos": [
+    "package-lock.json",
+    "package.json"
+  ],
+  "essenciais": [
+    "package-lock.json",
+    "package.json"
+  ],
+  "hoje": {
+    "decidiria": "recusar",
+    "motivo": "fora da faixa: package-lock.json, package.json"
+  },
+  "degrau4": {
+    "decidiria": "recusar",
+    "motivo": "fora até da faixa hipotética: package-lock.json, package.json"
+  }
+}
