@@ -90,7 +90,10 @@ ok('não há gatilho pull_request_target e o orçamento de escrita é explícito
   // mesclador.yml entra no orçamento por decisão explícita (degrau 3, 05/11): é o ÚNICO
   // workflow autorizado a mexer em main, e só mesclando PR com barreira verde, só em
   // docs/ e posts/, e com reversão automática. Os demais seguem proibidos de tocar main.
-  const escreveConteudo = new Set(['coleta-email.yml', 'dossie-preparo-controlado.yml', 'email.yml', 'evolucao.yml', 'ferramentas.yml', 'mesclador.yml', 'navegador-publico.yml', 'reforco-dossie-controlado.yml', 'teste-email.yml', 'vigia.yml']);
+  // metricas-marketing.yml entrou no orçamento de contents: write em09/12, por
+// decisão explícita: gera posts/marketing/metricas-resumo.json num commit diário
+// para main (schedule0 12 * * *), sem tocar em código — mesmo padrão de evolucao.yml.
+const escreveConteudo = new Set(['coleta-email.yml', 'dossie-preparo-controlado.yml', 'email.yml', 'evolucao.yml', 'ferramentas.yml', 'mesclador.yml', 'metricas-marketing.yml', 'navegador-publico.yml', 'reforco-dossie-controlado.yml', 'teste-email.yml', 'vigia.yml']);
   // mesclador.yml entrou no orçamento de `actions: write` em 06/11, por necessidade medida:
   // merge feito com o GITHUB_TOKEN do robô não gera evento de push, então a barreira não roda
   // na main depois dele (medido: o merge [mesclador] 6cec24c20d não tinha execução nenhuma).
