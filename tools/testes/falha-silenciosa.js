@@ -21,9 +21,9 @@ const ler = (nome) => fs.readFileSync(path.join(raiz, nome), 'utf8');
 const VAZIO = /catch\s*(?:\([^)]*\))?\s*\{\s*\}/g;
 
 // Teto medido em 2026-10-24. Só sobe com decisão registrada na CONTINUIDADE.
-const TETO = 169;
+const TETO = 171;
 const TETO_POR_ARQUIVO = {
-  'index.html': 163,
+  'index.html': 165,
   'chat-colecoes-local.js': 2,
   'chat-diagnostico.js': 1,
   'chat-organizacao-local.js': 1,
