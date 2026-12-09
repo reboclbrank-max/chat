@@ -59,7 +59,15 @@ if (process.env.GMAIL_CHAT_PASS) {
 }
 
 // Padrões genéricos — exigem contexto de credencial na mesma linha
-const CONTEXTO_CREDENCIAL = /(?:api[_-]?key|apikey|access[_-]?token|accesstoken|secret[_-]?key|secretkey|private[_-]?key|privatekey|auth[_-]?token|authtoken|bearer[_-]?token|password|passwd|senha|client[_-]?secret|clientsecret|consumer[_-]?secret|consumersecret|refresh[_-]?token|refreshtoken|app[_-]?password|apppassword|oauth[_-]?token|oauthtoken|personal[_-]?access[_-]?token|pat|chave[_-]?api|chaveapi|token[_-]?de[_-]?acesso|tokenacesso)/i;
+// NOTA (09/12): a alternativa `pat` usa bordas de palavra (\bpat\b) porque
+// sem bordas ela casava DENTRO de `path` (path.join) e virava falso positivo
+// em todo arquivo de relatório. Limite conhecido: identificadores como
+// `meu_pat` ou `pat_token` (sublinhado = caractere de palavra) NÃO contam
+// como contexto — nesses casos a detecção depende de outro contexto da linha
+// (senha/token/chave...) ou de um padrão específico (ghp_, AIza, ...).
+// Nome de arquivo NÃO prova que a string é insensível: contexto sensível na
+// mesma linha mantém a detecção (ver tools/testes/scanner-contexto-pat.js).
+const CONTEXTO_CREDENCIAL = /(?:api[_-]?key|apikey|access[_-]?token|accesstoken|secret[_-]?key|secretkey|private[_-]?key|privatekey|auth[_-]?token|authtoken|bearer[_-]?token|password|passwd|senha|client[_-]?secret|clientsecret|consumer[_-]?secret|consumersecret|refresh[_-]?token|refreshtoken|app[_-]?password|apppassword|oauth[_-]?token|oauthtoken|personal[_-]?access[_-]?token|\bpat\b|chave[_-]?api|chaveapi|token[_-]?de[_-]?acesso|tokenacesso)/i;
 
 const PADROES_GENERICOS = [
   { nome: 'Nostr hex chave (64 hex)', regex: /[0-9a-f]{64}/g, contexto: true },
