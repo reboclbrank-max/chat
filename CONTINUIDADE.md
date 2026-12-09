@@ -36,59 +36,6 @@ As três causas do inflado, todas verificadas:
 conta vivo). Os dois números — ingênuo e estrito — saem dela por fórmula, e qualquer pessoa
 recomputa com um comando.
 
-## 2026-11-17 — credencial do instrutor entregue fora do repositório (e uma armadilha a menos)
-
-**O que mudou e por quê.** O dono entregou, por ordem expressa, a credencial do instrutor para
-que o Chat tenha acesso a toda a casa. **O valor não entra neste repositório e não está em
-nenhum arquivo versionado** — o `chat` é público e token commitado aqui fica visível para a
-internet em segundos, minerado por bots 24h por dia. A credencial vive em
-`/home/user/acesso/gh_token_instrutor` (modo 600), e `INSTRUCAO-DO-INSTRUTOR.md` §5.1 passou a
-citar o **caminho** e o método, nunca o valor.
-
-**Escopo medido, não suposto.** Conta `reboclbrank-max`, escopos `repo`, `workflow`,
-`admin:org`, `admin:enterprise`, `delete_repo`, `admin:public_key`, `admin:repo_hook`,
-`admin:org_hook`, `gpg_key`, `ssh_signing_key`, `gist`, `notifications`, `project`, `user`,
-`write:discussion`, `write:packages`, `audit_log`, `codespace`, `copilot`,
-`write:network_configurations`. Rate limit 5000/h. Leitura de repo privado (HTTP 200), listagem
-de runs de Actions (HTTP 200), e **push confirmado em teste real** numa branch descartável,
-já apagada. **É chave-mestra**: alcança organização, membros, chaves e exclusão de repositório.
-
-**A armadilha que me pegou, e que fica documentada.** O `~/.gitconfig` desta máquina tinha
-`[credential] helper = store`. Com ele, **qualquer** URL com token é gravada em
-`~/.git-credentials` em texto puro — e o `git remote` fica com o token embutido em
-`.git/config`. Aconteceu comigo duas vezes hoje: primeiro no arquivo de credencial global,
-depois no `.git/config` de um clone. Medidas tomadas:
-
-1. `credential.helper` **desligado** globalmente;
-2. `~/.git-credentials` **zerado** (0 bytes, verificado);
-3. `git remote set-url` para a URL limpa no clone de trabalho;
-4. **`.gitignore` ganhou bloco** com `gh_token*`, `*token.txt`, `.gh_token*`,
-   `.git-credentials`, `.netrc`, `*.pem`, `credentials.json` — validado criando um arquivo de
-   teste e confirmando que o git o ignora.
-
-**Também medido, para não se perder tempo:** `git -c http.extraheader=... clone` **não
-funciona** em repositório privado (`fatal: could not read Username`) — o header não é aplicado
-no fetch inicial. O caminho que funciona é token na URL **com** `-c credential.helper=""`,
-que clona e faz push sem gravar nada (verificado: `~/.git-credentials` com 0 bytes depois).
-
-**Arquivos afetados.** `INSTRUCAO-DO-INSTRUTOR.md` (§5.1 reescrita com os três fatos que são
-regra: repo público, método de clone sem vazar, e o que a chave-mestra **não** autoriza),
-`.gitignore` (bloco de credenciais), este documento. **Nenhum valor de token em nenhum deles.
-
-**Validação.** `npm ci --omit=dev` + `node tools/testes/roda-testes.js` → **136/136 testes,
-3 ignorados por ambiente, 0 falhas**. `git status --porcelain` depois de rodar tudo mostra
-somente `.gitignore` e `INSTRUCAO-DO-INSTRUTOR.md` — as duas edições deste ciclo.
-
-**O que foi preservado.** Nenhuma guarda de segurança afrouxada, nenhum escopo novo criado,
-nenhuma permissão alterada, nenhum workflow tocado. A regra "Chat primeiro" e a proteção do
-`main` continuam intactas — aliás, o push direto foi **recusado** pela proteção
-(`Required status check "testes" is expected`) e o caminho usado foi PR, como deve ser.
-
-**O que fica aberto.** (a) quantos dos 135 arquivos de teste já foram vistos **falhando** — a
-dívida de falso positivo, ainda não medida; (b) auditoria de que nenhum outro clone em outras
-máquinas ficou com token em `.git/config`; (c) verificar se o `GHPAT` dos workflows precisa
-deste escopo todo ou se um token menor bastaria — reduzir escopo é trabalho, e vale.
-
 ## 2026-11-17 — o medidor não pode alterar o que mede (primeiro ciclo do instrutor)
 
 **O que mudou e por quê.** Rodando a bateria duas vezes seguidas com `git status` dos dois
@@ -191,6 +138,24 @@ alertas do Chat mudam algum comportamento. Cada um desses é um item da fila de
 **Próximo ciclo (definido, não sugerido).** Medir a bateria, mapear os contratos que nunca
 falharam, escolher **um**, sabotar o código que ele deveria proteger e consertar o contrato
 ou o código — entregando run #, saída `OK`, sabotagem antes/depois e o próximo item.
+
+## 2026-11-04 — Fase 2: 4 melhorias autônomas implementadas (health check, status-total, otimizador, alertas)
+
+**O que mudou e por quê.** Implementadas 4 melhorias solicitadas pelo dono para o chat totalmente autônomo, zero intervenção humana:
+
+1. **Health check das 49 camadas com auto-recuperação** — `tools/health-check-camadas.js` + `-browser.js`. Verifica se cada módulo servidor+browser existe e tem sintaxe válida (`node -c`). Tenta auto-recuperação (até 3x) quando uma camada está inativa.
+
+2. **Comando `!status-total` com relatório integrado** — `tools/status-total-marketing.js` + `-browser.js`. Consolidado de health check, alertas proativos, orquestrador máximo, auto-escalada e inteligência de marketing. Exposível via `!status-total` no chat.
+
+3. **Auto-otimizador avançado com dados reais de acesso** — `tools/auto-otimizador-avancado.js` + `-browser.js`. Registra fluxo de acesso por rede+jogo, calcula melhor horário e cadência ideal, ajusta automaticamente. Prioridade igual para Prancheta e Ceifalume.
+
+4. **Alertas proativos** — `tools/alertas-proativos-marketing.js` + `-browser.js`. Monitora engajamento baixo, fila estagnada e token expirando. Dispara alertas com severidade (baixa/media/alta/critica).
+
+**Arquivos e canais afetados.** 8 novos/modificados em `tools/` (4 servidor + 4 browser), `direto.html` (comandos !status-total, !health-check, !alertas-proativos, !auto-otimizador), `index.html` (já tinha as 4 script tags), `CONTINUIDADE.md` (este documento).
+
+**O que foi preservado.** Todos os 70 testes rígidos continuam passando. Pinterest, TikTok e itch.io social continuam completamente removidos. Nenhuma rede social fora do escopo (Instagram, X, Nostr, Gmail, Threads, Bluesky, YouTube) foi alterada.
+
+**Testes.** `node testes-rigidos-autonomo.js` → 70/70 passando, 0 falhou.
 
 ## 2026-11-04 — saúde dos motores persistente: o cérebro para de esquecer a rota quebrada
 
