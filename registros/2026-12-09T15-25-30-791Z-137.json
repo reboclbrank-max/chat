@@ -1,0 +1,29 @@
+{
+  "quando": "2026-12-09T15:25:30.791Z",
+  "origem": "ao-vivo",
+  "pr": 137,
+  "sha": "bac13401dc9de45ed09c3abc6df3fa3288f3cf86",
+  "mesclada": true,
+  "mergeSha": "5f75832ea01d9cc763accbfa19e75dc3816701ee",
+  "titulo": "melhorias: c8@12 com 0 vulnerabilidades + boletim diário de falhas",
+  "barreira": "success",
+  "arquivos": [
+    ".github/workflows/boletim-de-falhas.yml",
+    "package-lock.json",
+    "package.json",
+    "tools/boletim-de-falhas.js"
+  ],
+  "essenciais": [
+    ".github/workflows/boletim-de-falhas.yml",
+    "package-lock.json",
+    "package.json"
+  ],
+  "hoje": {
+    "decidiria": "recusar",
+    "motivo": "PR não está aberta"
+  },
+  "degrau4": {
+    "decidiria": "recusar",
+    "motivo": "fora até da faixa hipotética: .github/workflows/boletim-de-falhas.yml, package-lock.json, package.json"
+  }
+}
