@@ -1,0 +1,24 @@
+{
+  "quando": "2026-12-09T18:37:41.944Z",
+  "origem": "ao-vivo",
+  "pr": 142,
+  "sha": "793cf4cd2e530e0e7a547ac71b763cd004a185df",
+  "mesclada": false,
+  "mergeSha": null,
+  "titulo": "Scanner: valor nunca aparece no resumo público (Trecho redigido)",
+  "barreira": "success",
+  "arquivos": [
+    "tools/scanner-credenciais.js",
+    "tools/testes/roda-testes.js",
+    "tools/testes/scanner-resumo-sem-valores.js"
+  ],
+  "essenciais": [],
+  "hoje": {
+    "decidiria": "recusar",
+    "motivo": "fora da faixa: tools/scanner-credenciais.js, tools/testes/roda-testes.js, tools/testes/scanner-resumo-sem-valores.js"
+  },
+  "degrau4": {
+    "decidiria": "mesclar",
+    "motivo": "só arquivos não essenciais (3)"
+  }
+}
