@@ -1,18 +1,43 @@
 # Instruções permanentes para quem continuar o Chat
 
+## ⚠️ INSTRUÇÃO DO INSTRUTOR — leia ANTES de tudo
+
+Em **2026-11-17**, por ordem expressa do dono, foi aberto um ciclo de **trabalho contínuo
+sem pausa** neste repositório, com um instrutor externo auditando cada entrega.
+
+**Leia [`docs/INSTRUCAO-DO-INSTRUTOR.md`](docs/INSTRUCAO-DO-INSTRUTOR.md) inteiro antes de qualquer
+ação.** Ele contém a metodologia obrigatória (contrato antes do código, sabotagem para
+validar, zero falso positivo, prova por run #), as cinco classes de defeito que precisam
+ser caçadas, a fila permanente de trabalho e o critério exato de auditoria.
+
+Em resumo, o que mudou para quem chega agora:
+
+1. **Trabalho contínuo.** Não espere tarefa explícita para o próximo ciclo — a fila está em
+   `docs/INSTRUCAO-DO-INSTRUTOR.md` §6. Só pare para pedir ordem em caso de risco, gasto,
+   exclusão, segredo ou ação irreversível (as guardas de §Segurança continuam valendo).
+2. **Prova ou não conta.** Run # identificado, saída `OK` do contrato, prova de sabotagem,
+   antes/depois. "Implementado" sem execução é proibido.
+3. **Um item por ciclo, inteiro.** Dez itens pela metade valem menos que um provado.
+4. **Rigor acima de velocidade.** O pedido do dono é literalmente "trabalho máximo,
+   cada vez mais e melhor".
+
+O restante deste arquivo continua valendo integralmente e **não** foi substituído.
+
+---
+
 Este repositório tem automações ativas, uma interface pública e integrações que usam segredos fora do código. Trabalhe somente mediante uma tarefa explícita do dono.
 
 ## Regra fixa — Chat primeiro
 
 Por decisão expressa do dono em 20/10/2026, este Chat é o trabalhador principal da casa. Antes de um agente externo criar trabalho paralelo, ele deve consultar/usar o estado e o fluxo já existente do Chat. O agente externo só complementa após o Chat executar a parte dele ou declarar uma limitação verificável: investiga erro, corrige falha, valida segurança e propõe ideias depois da execução observada.
 
-A regra vale somente dentro das capacidades, canais e guardas já aprovados. Ela não autoriza burlar a fronteira do token local da interface, criar contas, gastar, alterar segredo/permissão, apagar dados ou substituir revisão humana. A divisão completa e as casas corretas de persistência estão em [`GOVERNANCA-CHAT-PRIMEIRO.md`](GOVERNANCA-CHAT-PRIMEIRO.md).
+A regra vale somente dentro das capacidades, canais e guardas já aprovados. Ela não autoriza burlar a fronteira do token local da interface, criar contas, gastar, alterar segredo/permissão, apagar dados ou substituir revisão humana. A divisão completa e as casas corretas de persistência estão em [`docs/GOVERNANCA-CHAT-PRIMEIRO.md`](docs/GOVERNANCA-CHAT-PRIMEIRO.md).
 
 ## Leitura obrigatória antes de mudar algo
 
 1. Leia [`CONTINUIDADE.md`](CONTINUIDADE.md) inteiro.
 2. Confira `main` remoto, o estado da cópia e as instruções/estado atuais em `reboclbrank-max/base`.
-3. Leia apenas os arquivos técnicos necessários à tarefa. A autorização permanente de marketing, pesquisa e melhoria contínua está em `AUTONOMIA.md`; preserve as guardas, limites de canal, testes e registros ali descritos. Não dispare manualmente rotinas já agendadas nem faça publicação fora dos canais/configurações aprovados sem necessidade operacional.
+3. Leia apenas os arquivos técnicos necessários à tarefa. A autorização permanente de marketing, pesquisa e melhoria contínua está em `docs/AUTONOMIA.md`; preserve as guardas, limites de canal, testes e registros ali descritos. Não dispare manualmente rotinas já agendadas nem faça publicação fora dos canais/configurações aprovados sem necessidade operacional.
 4. Para evolução de capacidade, delegação ou repositório, leia [`OPERACAO-CENTRAL.md`](OPERACAO-CENTRAL.md) antes de propor código: a Central segura é gradual. `!statuscentral` só consulta por GET literal o estado fechado da barreira, sem logs, dispatch, retry ou persistência. O preflight `!prepararchat` continua somente-leitura; `!dossiechat` é a escrita 2B que só pode criar um ramo reversível com dossiê estático depois das cinco guardas; e `!reforcardossie` é a única receita 3A de código, limitada a um patch literal de workflow/teste/relatório em ramo isolado depois de preflight e contrato próprio. Nenhuma delas substitui receita própria, revisão humana ou rollback; executor genérico, código livre e promoção cega para `main` seguem proibidos.
 
 ## Regra de salvamento obrigatório

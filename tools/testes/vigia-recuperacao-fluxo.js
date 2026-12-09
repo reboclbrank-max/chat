@@ -248,8 +248,11 @@ async function executa(estadoInicial, configuracao = {}) {
   // Degrau 4 no vigia: o nível alto é cobrado pela FORMA do que foi ligado, e o prazo manda.
   const itemAutonomia = (r) => r.escritos[0].itens['Autonomia (nível)'];
 
+  // Prazo relativo: data fixa virou bomba de tempo (o '2026-12-05' venceu e o teste
+  // passou a reprovar qualquer PR — quebrou em 2026-12-05, corrigido em 2026-12-07).
+  const prazoValido = new Date(Date.now() + 5 * 86400000).toISOString().slice(0, 10);
   const altoComPrazo = await executa(inicial, {
-    autonomia: { nivel: 'codigo', desde: '2026-11-05', expira_em: '2026-12-05' }
+    autonomia: { nivel: 'codigo', desde: '2026-11-05', expira_em: prazoValido }
   });
   assert.equal(itemAutonomia(altoComPrazo).ok, true, 'nível código com prazo e faixa não é falha');
   assert.equal(itemAutonomia(altoComPrazo).evidencia, 'autonomia-codigo');
@@ -260,7 +263,7 @@ async function executa(estadoInicial, configuracao = {}) {
   const naFaixa = require('../risco-de-arquivo').LIBERADOS_PARA_DEGRAU_4.length;
   assert.match(linhaAutonomia, new RegExp(naFaixa + ' arquivo\\(s\\) na faixa'),
     'o log mostra quanto está ligado, em número');
-  assert.match(linhaAutonomia, /prazo até 2026-12-05/, 'e até quando — a data aparece no log');
+  assert.match(linhaAutonomia, new RegExp('prazo até ' + prazoValido), 'e até quando — a data aparece no log');
   assert.equal(Object.prototype.hasOwnProperty.call(itemAutonomia(altoComPrazo), 'detalhe'), false,
     'detalhe não vaza para o JSON público');
 

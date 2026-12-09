@@ -33,4 +33,4 @@ A credencial existente foi usada apenas em memória de um perfil temporário de 
 - A restrição de cobrança/limite do GitHub Actions no repositório privado do trabalhador continua aberta. Não foi habilitado pagamento, nem aumentada franquia, porque o requisito vigente é custo R$ 0.
 - A recuperação no navegador é contingência, não substituto comprovado do trabalhador, não garantia de que todo provedor gratuito responderá e não SLA.
 - E-mail, Telegram, OCR, visão, anexos, pesquisa e navegador possuem as evidências técnicas próprias já preservadas; esta rodada não repete todos os estímulos nem transforma diagnósticos em satisfação.
-- Ainda não existe relato, nota, adoção ou conclusão de satisfação humana. O protocolo `AVALIACAO-HUMANA-PILOTO.md` permanece aguardando participação voluntária do dono.
+- Ainda não existe relato, nota, adoção ou conclusão de satisfação humana. O protocolo `docs/AVALIACAO-HUMANA-PILOTO.md` permanece aguardando participação voluntária do dono.

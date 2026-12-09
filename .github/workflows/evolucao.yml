@@ -39,7 +39,7 @@ jobs:
           set -euo pipefail
           git config user.name "evolucao-casa"
           git config user.email "evolucao@rebocl.local"
-          git add -- saude-cerebro.md qualidade-historico.json capacidade-estado.json CAPACIDADE.md
+          git add -- saude-cerebro.md qualidade-historico.json capacidade-estado.json docs/CAPACIDADE.md
           if git diff --cached --quiet; then
             echo "indicador sem alteração publicável"
           else

@@ -114,7 +114,9 @@ ok('nível código sem prazo avisa — ensaio sem fim definido', () => {
   const semPrazo = lerNivel({ nivel: 'codigo' });
   assert.equal(semPrazo.semPrazo, true);
   assert.match(semPrazo.aviso, /sem prazo/);
-  const comPrazo = lerNivel({ nivel: 'codigo', expira_em: '2026-12-01T00:00:00Z' });
+  // Prazo relativo (a data fixa 2026-12-01 venceu em 2026-12-01 e virou bomba de tempo:
+  // lerNivel passou a devolver o objeto 'expirado', que não traz semPrazo).
+  const comPrazo = lerNivel({ nivel: 'codigo', expira_em: new Date(Date.now() + 5 * 86400000).toISOString() });
   assert.equal(comPrazo.semPrazo, false);
 });
 

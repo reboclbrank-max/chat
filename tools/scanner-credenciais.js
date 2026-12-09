@@ -35,7 +35,6 @@ const PADROES_ESPECIFICOS = [
   { nome: 'GitHub fine-grained (github_pat_)', regex: /github_pat_[A-Za-z0-9_]{60,}/g },
 
   { nome: 'YouTube API key', regex: /AIza[0-9A-Za-z\-_]{35,}/g },
-  { nome: 'Bluesky app password', regex: /m5cn-cnas-q23u-eaqi/g },
   { nome: 'Mastodon token', regex: /awx0N[A-Za-z0-9_\-]{30,}/g },
   { nome: 'Instagram token (IGAA)', regex: /IGAA[A-Za-z0-9_\-]{40,}/g },
   { nome: 'Threads token', regex: /THAAP[A-Za-z0-9_\-]{40,}/g },
@@ -45,9 +44,19 @@ const PADROES_ESPECIFICOS = [
   { nome: 'Tumblr consumer secret', regex: /RDK4K3[A-Za-z0-9]{30,}/g },
   { nome: 'Buttondown API key', regex: /ac9a63fc-[A-Za-z0-9\-]{25,}/g },
 
-  { nome: 'Gmail senha de app', regex: /rdmfdcjekoinsgnq/g },
   { nome: 'E-mail endereço', regex: /boges1413\+alias@gmail\.com/g },
 ];
+
+// Padrões que dependem de valor real: vêm dos secrets do Actions via env
+// (BLUESKY_APPPASS / GMAIL_CHAT_PASS passados em .github/workflows/seguranca-chaves.yml).
+// Sem env (ex.: execução local), o padrão é omitido — o valor nunca fica no repositório.
+function escaparRe(s) { return s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'); }
+if (process.env.BLUESKY_APPPASS) {
+  PADROES_ESPECIFICOS.push({ nome: 'Bluesky app password', regex: new RegExp(escaparRe(process.env.BLUESKY_APPPASS), 'g') });
+}
+if (process.env.GMAIL_CHAT_PASS) {
+  PADROES_ESPECIFICOS.push({ nome: 'Gmail senha de app', regex: new RegExp(escaparRe(process.env.GMAIL_CHAT_PASS), 'g') });
+}
 
 // Padrões genéricos — exigem contexto de credencial na mesma linha
 const CONTEXTO_CREDENCIAL = /(?:api[_-]?key|apikey|access[_-]?token|accesstoken|secret[_-]?key|secretkey|private[_-]?key|privatekey|auth[_-]?token|authtoken|bearer[_-]?token|password|passwd|senha|client[_-]?secret|clientsecret|consumer[_-]?secret|consumersecret|refresh[_-]?token|refreshtoken|app[_-]?password|apppassword|oauth[_-]?token|oauthtoken|personal[_-]?access[_-]?token|pat|chave[_-]?api|chaveapi|token[_-]?de[_-]?acesso|tokenacesso)/i;
