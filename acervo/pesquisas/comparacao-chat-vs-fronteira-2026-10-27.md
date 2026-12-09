@@ -15,7 +15,7 @@ Não é um modelo. É um **cliente PWA que orquestra modelos de terceiros**:
 |---|---|---|
 | Cérebro (LLM) | ~40 rotas keyless no `dna.json`: NVIDIA/g4f (GLM-5.3, Kimi-K3, Nemotron-3-Ultra-550B, Nemotron-Super-120B, GPT-OSS, DeepSeek V4.1, Gemma-4-31B…), OVH-Kepler (Qwen3.5-397B, Qwen3.8-27B, gpt-oss-120b), llm7, Pollinations, Kilo + 2 com chave (Claude Sonnet/Haiku 5.5 via Glama, Solar-Pro2) | `chat-work/dna.json` |
 | Ferramentas | 97 endpoints públicos autorizados no CSP: clima, CEP/CNPJ, câmbio, IBGE, Câmara, Senado, BCB, PubMed, OpenAlex, Crossref, Wikipedia, NASA, USGS, PokeAPI, TVMaze, ESPN… | `chat-work/index.html` (linha 6) |
-| Memória/governança | `CONTINUIDADE.md` (440 KB), `AUTONOMIA.md`, `GOVERNANCA-CHAT-PRIMEIRO.md`, vigia, rollback, barreira verde | `chat-work/*.md` |
+| Memória/governança | `CONTINUIDADE.md` (440 KB), `docs/AUTONOMIA.md`, `docs/GOVERNANCA-CHAT-PRIMEIRO.md`, vigia, rollback, barreira verde | `chat-work/*.md` |
 | Testes | 84/84 vídeo, 17/17 prancheta, 12/12 métricas | `site-work/tools/testes-*.py` |
 | Placar próprio | 100/100 — **mas é cobertura interna, não é teste de inteligência** (o próprio arquivo diz isso) | `chat-work/capacidade-estado.json` |
 

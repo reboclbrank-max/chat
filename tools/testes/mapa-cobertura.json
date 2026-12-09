@@ -364,7 +364,7 @@
       "modulosRequeridos": [],
       "modulosLidosEstaticamente": [
         ".github/workflows/testes-rapidos.yml",
-        "AUTONOMIA.md",
+        "docs/AUTONOMIA.md",
         "CONTINUIDADE.md",
         "OPERACAO-CENTRAL.md",
         "chat-comandos-locais.js",
@@ -603,9 +603,9 @@
         ".github/PULL_REQUEST_TEMPLATE.md",
         ".github/workflows/testes-rapidos.yml",
         "AGENTS.md",
-        "AUTONOMIA.md",
+        "docs/AUTONOMIA.md",
         "CONTINUIDADE.md",
-        "GOVERNANCA-CHAT-PRIMEIRO.md",
+        "docs/GOVERNANCA-CHAT-PRIMEIRO.md",
         "OPERACAO-CENTRAL.md",
         "OPERACAO-INCIDENTES.md",
         "POLITICA-RETENCAO-OPERACIONAL.md",
@@ -618,7 +618,7 @@
       ],
       "invariantes": [
         "CONTINUIDADE.md existe",
-        "AUTONOMIA.md existe",
+        "docs/AUTONOMIA.md existe",
         "AGENTS.md existe",
         "README.md existe",
         "workflow de testes rápidos existe",
@@ -1467,7 +1467,7 @@
       "modulosRequeridos": [],
       "modulosLidosEstaticamente": [
         ".github/PULL_REQUEST_TEMPLATE.md",
-        "AVALIACAO-HUMANA-PILOTO.md",
+        "docs/AVALIACAO-HUMANA-PILOTO.md",
         "OPERACAO-INCIDENTES.md",
         "POLITICA-RETENCAO-OPERACIONAL.md",
         "tools/email-chat.js",

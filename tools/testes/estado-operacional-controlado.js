@@ -66,7 +66,7 @@ try {
   escreve(origem, 'saude-cerebro.md', '# saúde\n');
   escreve(origem, 'qualidade-historico.json', '[]\n');
   escreve(origem, 'capacidade-estado.json', '{}\n');
-  escreve(origem, 'CAPACIDADE.md', '# capacidade\n');
+  escreve(origem, 'docs/CAPACIDADE.md', '# capacidade\n');
   escreve(origem, 'tools/fonte-imutavel.js', 'module.exports = "main";\n');
   roda(origem, ['add', '.']);
   roda(origem, ['commit', '-qm', 'base principal']);

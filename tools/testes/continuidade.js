@@ -27,11 +27,11 @@ let retencao = '';
 let portabilidade = '';
 let templatePr = '';
 try { continuidade = ler('CONTINUIDADE.md'); } catch (e) { testa('CONTINUIDADE.md existe', false, e.message); }
-try { autonomia = ler('AUTONOMIA.md'); } catch (e) { testa('AUTONOMIA.md existe', false, e.message); }
+try { autonomia = ler('docs/AUTONOMIA.md'); } catch (e) { testa('docs/AUTONOMIA.md existe', false, e.message); }
 try { agentes = ler('AGENTS.md'); } catch (e) { testa('AGENTS.md existe', false, e.message); }
 try { readme = ler('README.md'); } catch (e) { testa('README.md existe', false, e.message); }
 try { workflowRapido = ler('.github/workflows/testes-rapidos.yml'); } catch (e) { testa('workflow de testes rápidos existe', false, e.message); }
-try { governanca = ler('GOVERNANCA-CHAT-PRIMEIRO.md'); } catch (e) { testa('governança Chat primeiro existe', false, e.message); }
+try { governanca = ler('docs/GOVERNANCA-CHAT-PRIMEIRO.md'); } catch (e) { testa('governança Chat primeiro existe', false, e.message); }
 try { centralOperacional = ler('OPERACAO-CENTRAL.md'); } catch (e) { testa('contrato da Central existe', false, e.message); }
 try { operacaoIncidentes = ler('OPERACAO-INCIDENTES.md'); } catch (e) { testa('manual de incidentes existe', false, e.message); }
 try { retencao = ler('POLITICA-RETENCAO-OPERACIONAL.md'); } catch (e) { testa('política de retenção existe', false, e.message); }
@@ -44,7 +44,7 @@ testa('instruções para agentes exigem atualização da continuidade', /CONTINU
 testa('README aponta a continuidade', /\[[^\]]*CONTINUIDADE\.md[^\]]*\]\(CONTINUIDADE\.md\)/.test(readme));
 testa('governança fixa Chat primeiro é verificável', /trabalhador principal/.test(governanca) && /agente externo/.test(governanca) && /Chat primeiro/.test(agentes) && /Chat primeiro/.test(continuidade));
 testa('sinal de continuidade preserva corte seguro e sem execução entre mensagens', /continue trabalhando/.test(governanca) && /corte pequeno, seguro e reversível/.test(governanca) && /não autoriza trabalho em segundo plano entre mensagens/.test(governanca) && /Sinal de continuidade/.test(continuidade));
-testa('política de autonomia entra na barreira', /R\$ 0/.test(autonomia) && /'AUTONOMIA\.md'/.test(workflowRapido));
+testa('política de autonomia entra na barreira', /R\$ 0/.test(autonomia) && /'docs\/AUTONOMIA\.md'/.test(workflowRapido));
 testa('Central segura entra na continuidade e na barreira', /Central segura em etapas/.test(centralOperacional) && /'OPERACAO-CENTRAL\.md'/.test(workflowRapido) && /Central segura em etapas/.test(continuidade));
 testa('foco local mapeia automação, capacidade e marketing sem virar executor', /`operar: automacao`/.test(centralOperacional) && /`operar: capacidade`/.test(centralOperacional) && /`operar: marketing`/.test(centralOperacional) && /não cria cron, fila, dispatch, retry ou executor genérico/.test(centralOperacional) && /não calcula placar, muda peso ou promete produto\/SLA/.test(centralOperacional) && /P1W fixa o foco em automação, capacidade e marketing/.test(continuidade) && /`operar: automacao`, `operar: capacidade` e `operar: marketing`/.test(readme) && /automacao:.*não cria cron, fila persistente, dispatch, retry nem executor genérico/.test(ler('chat-comandos-locais.js')) && /capacidade:.*Não é QI, resultado de produto, alcance, satisfação ou SLA/.test(ler('chat-comandos-locais.js')));
 testa('placar explicita rastreabilidade pendente sem reescrever a nota interna', /P1X torna o placar de capacidade mais honesto/.test(continuidade) && /rastreabilidade pendente/.test(autonomia) && /rastreabilidade pendente/.test(centralOperacional) && /rastreabilidade da qualidade/.test(ler('tools/indice-capacidade.js')) && /O 100\/100 interno não certifica essa rastreabilidade/.test(ler('tools/indice-capacidade.js')) && /Nenhum déficit técnico identificado no escopo do indicador/.test(ler('tools/indice-capacidade.js')) && /rastreabilidade pendente/.test(readme));

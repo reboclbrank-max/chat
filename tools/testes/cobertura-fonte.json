@@ -46,10 +46,10 @@
     ".github/workflows/seguranca-chaves.yml",
     ".github/workflows/testar-apis.yml",
     ".github/workflows/visao-cache.yml",
-    "AUDITORIA-COMPLETA-2026-10-17.md",
-    "AUDITORIA-OPERACIONAL-2026-10-17.md",
-    "AVALIACAO-PROFUNDA.md",
-    "INSTRUCAO-DO-INSTRUTOR.md",
+    "docs/AUDITORIA-COMPLETA-2026-10-17.md",
+    "docs/AUDITORIA-OPERACIONAL-2026-10-17.md",
+    "docs/AVALIACAO-PROFUNDA.md",
+    "docs/INSTRUCAO-DO-INSTRUTOR.md",
     "acervo/INDICE.md",
     "acervo/MAPA-WORKSPACE.md",
     "acervo/arquivo/rodada-101-102/agente-desativados.json",
@@ -518,21 +518,21 @@
       "citadoPor": [],
       "alcancada": true
     },
-    "AUDITORIA-COMPLETA-2026-10-17.md": {
+    "docs/AUDITORIA-COMPLETA-2026-10-17.md": {
       "categoria": "doc",
       "linhas": 130,
       "declaradoPor": [],
       "citadoPor": [],
       "alcancada": false
     },
-    "AUDITORIA-OPERACIONAL-2026-10-17.md": {
+    "docs/AUDITORIA-OPERACIONAL-2026-10-17.md": {
       "categoria": "doc",
       "linhas": 62,
       "declaradoPor": [],
       "citadoPor": [],
       "alcancada": false
     },
-    "AUTONOMIA.md": {
+    "docs/AUTONOMIA.md": {
       "categoria": "doc",
       "linhas": 100,
       "declaradoPor": [
@@ -542,7 +542,7 @@
       "citadoPor": [],
       "alcancada": true
     },
-    "AVALIACAO-HUMANA-PILOTO.md": {
+    "docs/AVALIACAO-HUMANA-PILOTO.md": {
       "categoria": "doc",
       "linhas": 53,
       "declaradoPor": [
@@ -551,14 +551,14 @@
       "citadoPor": [],
       "alcancada": true
     },
-    "AVALIACAO-PROFUNDA.md": {
+    "docs/AVALIACAO-PROFUNDA.md": {
       "categoria": "doc",
       "linhas": 95,
       "declaradoPor": [],
       "citadoPor": [],
       "alcancada": false
     },
-    "CAPACIDADE.md": {
+    "docs/CAPACIDADE.md": {
       "categoria": "doc",
       "linhas": 24,
       "declaradoPor": [],
@@ -582,7 +582,7 @@
       "citadoPor": [],
       "alcancada": true
     },
-    "GOVERNANCA-CHAT-PRIMEIRO.md": {
+    "docs/GOVERNANCA-CHAT-PRIMEIRO.md": {
       "categoria": "doc",
       "linhas": 41,
       "declaradoPor": [
@@ -591,7 +591,7 @@
       "citadoPor": [],
       "alcancada": true
     },
-    "INSTRUCAO-DO-INSTRUTOR.md": {
+    "docs/INSTRUCAO-DO-INSTRUTOR.md": {
       "categoria": "doc",
       "linhas": 273,
       "declaradoPor": [],

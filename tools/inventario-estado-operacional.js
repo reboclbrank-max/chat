@@ -25,7 +25,7 @@ const FIXOS = Object.freeze({
   'saude-cerebro.md': 'indicador_operacional',
   'qualidade-historico.json': 'indicador_operacional',
   'capacidade-estado.json': 'indicador_operacional',
-  'CAPACIDADE.md': 'indicador_operacional'
+  'docs/CAPACIDADE.md': 'indicador_operacional'
 });
 const PROVA_AUTORIZADA = /^(?:provas\/(?:ferramentas|teste-email-final|teste-email-r3|avaliacao-profunda|teste-memoria|teste-foto|teste-voz|teste-anexos)-\d{4}-\d\d-\d\d-\d{4}\.md|provas\/teste-navegador-pareado-\d{4}-\d\d-\d\d-\d\d-\d\d\.md|provas\/voz-resposta-v[12]\.mp3)$/;
 
