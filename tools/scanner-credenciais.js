@@ -33,10 +33,10 @@ function ehArquivoCofre(caminhoRelativo) {
 const PADROES_ESPECIFICOS = [
   { nome: 'GitHub PAT (ghp_)', regex: /ghp_[A-Za-z0-9]{36,}/g },
   { nome: 'GitHub fine-grained (github_pat_)', regex: /github_pat_[A-Za-z0-9_]{60,}/g },
+  { nome: 'itch.io API key', regex: /2cxSsz[A-Za-z0-9]{20,}/g },
   { nome: 'YouTube API key', regex: /AIza[0-9A-Za-z\-_]{35,}/g },
   { nome: 'Mastodon token', regex: /awx0N[A-Za-z0-9_\-]{30,}/g },
   { nome: 'Instagram token (IGAA)', regex: /IGAA[A-Za-z0-9_\-]{40,}/g },
-  { nome: 'itch.io API key', regex: /2cxSsz[A-Za-z0-9]{20,}/g },
   { nome: 'Threads token', regex: /THAAP[A-Za-z0-9_\-]{40,}/g },
   { nome: 'Discord bot token', regex: /M[A-Za-z0-9_\-]{20,}\.[A-Za-z0-9_\-]{6,}\.[A-Za-z0-9_\-]{10,}/g },
   { nome: 'dev.to API key', regex: /WFrfZ6[A-Za-z0-9]{10,}/g },
@@ -59,7 +59,14 @@ if (process.env.GMAIL_CHAT_PASS) {
 }
 
 // Padrões genéricos — exigem contexto de credencial na mesma linha
-const CONTEXTO_CREDENCIAL = /(?:api[_-]?key|apikey|access[_-]?token|accesstoken|secret[_-]?key|secretkey|private[_-]?key|privatekey|auth[_-]?token|authtoken|bearer[_-]?token|password|passwd|senha|client[_-]?secret|clientsecret|consumer[_-]?secret|consumersecret|refresh[_-]?token|refreshtoken|app[_-]?password|apppassword|oauth[_-]?token|oauthtoken|personal[_-]?access[_-]?token|\bpat\b|chave[_-]?api|chaveapi|token[_-]?de[_-]?acesso|tokenacesso)/i;
+// NOTA (09/12 v2): `pat` casa como palavra OU como trecho de identificador
+// desde que NÃO rode em letras dos dois lados: `meu_pat`, `pat_token`, `PAT`
+// contam; `path`, `capture`, `spat` não (lookarounds (?<![A-Za-z])pat(?![A-Za-z])).
+// Assim o contexto de credencial continua amplo sem reabrir o falso positivo de
+// path.join. Nome de arquivo NÃO prova que a string é insensível: contexto
+// sensível na mesma linha mantém a detecção
+// (ver tools/testes/scanner-contexto-pat.js).
+const CONTEXTO_CREDENCIAL = /(?:api[_-]?key|apikey|access[_-]?token|accesstoken|secret[_-]?key|secretkey|private[_-]?key|privatekey|auth[_-]?token|authtoken|bearer[_-]?token|password|passwd|senha|client[_-]?secret|clientsecret|consumer[_-]?secret|consumersecret|refresh[_-]?token|refreshtoken|app[_-]?password|apppassword|oauth[_-]?token|oauthtoken|personal[_-]?access[_-]?token|(?<![A-Za-z])pat(?![A-Za-z])|chave[_-]?api|chaveapi|token[_-]?de[_-]?acesso|tokenacesso)/i;
 
 const PADROES_GENERICOS = [
   { nome: 'Nostr hex chave (64 hex)', regex: /[0-9a-f]{64}/g, contexto: true },
@@ -201,8 +208,9 @@ function gerarRelatorio() {
       linhas.push(`- **Arquivo:** \`${a.arquivo}:${a.linha}\``);
       linhas.push(`  - Tipo: ${a.tipo}`);
       linhas.push(`  - Hash SHA-256: \`${a.hash}\``);
-        // Regra1: o valor nunca aparece — nem no relatório nem no step summary.
-        linhas.push('  - Trecho: [oculto — valor nunca impresso; use o hash acima]');
+      // Regra1 (correção09/12): o valor nunca aparece — nem no relatório nem no
+      // step summary público do workflow. Só arquivo:linha + hash.
+      linhas.push('  - Trecho: [oculto — valor nunca impresso; use o hash acima]');
       linhas.push('');
     }
     linhas.push('## Ação necessária');
