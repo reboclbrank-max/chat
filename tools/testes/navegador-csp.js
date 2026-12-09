@@ -81,11 +81,20 @@ async function principal() {
       const excecoes = cdp.eventos.filter((e) => e.method === 'Runtime.exceptionThrown').map((e) => JSON.stringify(e.params.exceptionDetails || {}));
       ok(rota + ': nenhuma exceção de script', excecoes.length === 0, excecoes.slice(0, 2).join(' | '));
 
-      const sonda = await cdp.enviar('Runtime.evaluate', {
-        expression: "typeof DiagnosticoMotores === 'object' && !!document.querySelector('meta[http-equiv=\"Content-Security-Policy\"]')",
-        returnByValue: true
-      });
-      ok(rota + ': módulos locais e política presentes no DOM', sonda.result && sonda.result.value === true, JSON.stringify(sonda.result));
+      // O módulo local (chat-diagnostico.js) e a meta chegam depois de centenas de
+      // scripts; sob carga da suíte,2,5 s fixos não bastavam. Espera o CONDITIONAL
+      // aparecer com teto de10 s — se nunca aparecer, o teste falha igual.
+      let moduloPronto = false;
+      let sonda = null;
+      for (let espera = 0; espera < 40 && !moduloPronto; espera++) {
+        sonda = await cdp.enviar('Runtime.evaluate', {
+          expression: "typeof DiagnosticoMotores === 'object' && !!document.querySelector('meta[http-equiv=\"Content-Security-Policy\"]')",
+          returnByValue: true
+        });
+        moduloPronto = !!(sonda.result && sonda.result.value === true);
+        if (!moduloPronto) await esperar(250);
+      }
+      ok(rota + ': módulos locais e política presentes no DOM', moduloPronto, JSON.stringify(sonda && sonda.result));
 
       const hosts = new Set();
       for (const e of cdp.eventos) {
