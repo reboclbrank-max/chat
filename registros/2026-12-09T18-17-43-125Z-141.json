@@ -1,0 +1,28 @@
+{
+  "quando": "2026-12-09T18:17:43.125Z",
+  "origem": "ao-vivo",
+  "pr": 141,
+  "sha": "ea0de22bce5a5ccc557a89a14ec6a4b4a81e74b5",
+  "mesclada": false,
+  "mergeSha": null,
+  "titulo": "Parte C — workflows e continuidade (divisão de #119)",
+  "barreira": "failure",
+  "arquivos": [
+    ".github/workflows/metricas-marketing.yml",
+    "CONTINUIDADE.md",
+    "tools/scanner-credenciais.js",
+    "tools/testes/roda-testes.js",
+    "tools/testes/scanner-credenciais.js"
+  ],
+  "essenciais": [
+    ".github/workflows/metricas-marketing.yml"
+  ],
+  "hoje": {
+    "decidiria": "recusar",
+    "motivo": "PR em rascunho"
+  },
+  "degrau4": {
+    "decidiria": "recusar",
+    "motivo": "fora até da faixa hipotética: .github/workflows/metricas-marketing.yml"
+  }
+}
