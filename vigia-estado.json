@@ -1,5 +1,5 @@
 {
- "verificado_em": "2026-12-09T19:47:07.946Z",
+ "verificado_em": "2026-12-09T20:27:15.869Z",
  "itens": {
   "Página do chat": {
    "ok": true,
@@ -28,7 +28,7 @@
    "ok": true,
    "falhas": 0,
    "causa": "saudavel",
-   "evidencia": "barreira-em-andamento"
+   "evidencia": "barreira-verde"
   },
   "Chat por e-mail (24h)": {
    "ok": true,
