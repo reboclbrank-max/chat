@@ -31,6 +31,7 @@ jobs:
           node-version: '22'
       - name: Varre repositórios e publica/atualiza a issue-boletim
         env:
+          BOLETIM_REPO: agente
           GHPAT: ${{ secrets.GHPAT }}
           GITHUB_TOKEN: ${{ github.token }}
         run: node tools/boletim-de-falhas.js

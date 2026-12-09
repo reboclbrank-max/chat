@@ -10,6 +10,8 @@
 const OWNER = 'reboclbrank-max';
 const REPOS = ['site', 'base', 'chat', 'agente', 'motor'];
 const MARCA = 'Boletim de falhas (automático)';
+// chat tem issues DESABILITADAS (410) — o boletim vive em `agente`.
+const ALVO = process.env.BOLETIM_REPO || 'agente';
 const JANELA_H = 24;
 const TOKEN = process.env.GHPAT || process.env.GITHUB_TOKEN || '';
 const DRY = process.env.BOLETIM_DRY === '1';
@@ -89,12 +91,12 @@ async function main() {
 
   if (DRY) { console.log(secao); return; }
 
-  const lista = await api(`/repos/${OWNER}/chat/issues?state=open&per_page=100`);
+  const lista = await api(`/repos/${OWNER}/${ALVO}/issues?state=open&per_page=100`);
   const existente = (Array.isArray(lista) ? lista : []).find((i) => i.title.includes(MARCA));
   if (existente) {
     let corpo = `${secao}\n\n---\n\n${existente.body || ''}`;
     if (corpo.length > 60000) corpo = corpo.slice(0, 60000) + '\n\n_(histórico truncado)_';
-    const r = await fetch(`https://api.github.com/repos/${OWNER}/chat/issues/${existente.number}`, {
+    const r = await fetch(`https://api.github.com/repos/${OWNER}/${ALVO}/issues/${existente.number}`, {
       method: 'PATCH',
       headers: { Authorization: `Bearer ${TOKEN}`, Accept: 'application/vnd.github+json', 'Content-Type': 'application/json', 'User-Agent': 'boletim-de-falhas' },
       body: JSON.stringify({ body: corpo }),
@@ -102,7 +104,7 @@ async function main() {
     console.log(r.ok ? `issue #${existente.number} atualizada` : `falha ao atualizar: ${r.status}`);
     if (!r.ok) process.exitCode = 1;
   } else {
-    const r = await fetch(`https://api.github.com/repos/${OWNER}/chat/issues`, {
+    const r = await fetch(`https://api.github.com/repos/${OWNER}/${ALVO}/issues`, {
       method: 'POST',
       headers: { Authorization: `Bearer ${TOKEN}`, Accept: 'application/vnd.github+json', 'Content-Type': 'application/json', 'User-Agent': 'boletim-de-falhas' },
       body: JSON.stringify({ title: `${MARCA} — ${agora}Z`, body: secao }),
