@@ -1,0 +1,24 @@
+{
+  "quando": "2026-12-09T19:04:33.261Z",
+  "origem": "ao-vivo",
+  "pr": 143,
+  "sha": "a396191bdd379d21815b6b389eaf718184aba661",
+  "mesclada": false,
+  "mergeSha": null,
+  "titulo": "Scanner: contexto `pat` com bordas de palavra (fim dos FPs em path.join)",
+  "barreira": "failure",
+  "arquivos": [
+    "tools/scanner-credenciais.js",
+    "tools/testes/roda-testes.js",
+    "tools/testes/scanner-contexto-pat.js"
+  ],
+  "essenciais": [],
+  "hoje": {
+    "decidiria": "recusar",
+    "motivo": "fora da faixa: tools/scanner-credenciais.js, tools/testes/roda-testes.js, tools/testes/scanner-contexto-pat.js"
+  },
+  "degrau4": {
+    "decidiria": "mesclar",
+    "motivo": "só arquivos não essenciais (3)"
+  }
+}
