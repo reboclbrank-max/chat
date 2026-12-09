@@ -1,0 +1,24 @@
+{
+  "quando": "2026-12-09T16:20:16.388Z",
+  "origem": "ao-vivo",
+  "pr": 123,
+  "sha": "8bae895e39872f3c766b8be0239606d49066cbdb",
+  "mesclada": true,
+  "mergeSha": "f57d0b258a38773548ddbeab8b1b67c806552ec5",
+  "titulo": "docs: credencial do instrutor entregue fora do repositório + proteção no .gitignore",
+  "barreira": "success",
+  "arquivos": [
+    ".gitignore",
+    "CONTINUIDADE.md",
+    "docs/INSTRUCAO-DO-INSTRUTOR.md"
+  ],
+  "essenciais": [],
+  "hoje": {
+    "decidiria": "recusar",
+    "motivo": "PR não está aberta"
+  },
+  "degrau4": {
+    "decidiria": "mesclar",
+    "motivo": "só arquivos não essenciais (3)"
+  }
+}
