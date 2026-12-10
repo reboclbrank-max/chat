@@ -34,6 +34,16 @@
 //     órfã é SINALIZADA no relatório, para o dono decidir;
 //   · o TTL continua existindo só como freio do próprio dono: passado o prazo, ele para de agir
 //     (mesmo que ainda seja o dono) e libera.
+// LIMITE DECLARADO (ressalva do dono, 10/12) — não há exclusividade absoluta aqui:
+//   · a JANELA entre `souDono` e o `POST` **não foi medida**. Sabe-se que é curta (a conferência é a
+//     última coisa antes do pedido, e a única espera no meio é a releitura da execução), mas não há
+//     número de milissegundos medido em runner real — não afirmo prazo que não medi;
+//   · um pedido JÁ ENVIADO pode ter resultado **incerto** mesmo que a rodada termine: timeout de
+//     rede, 5xx, ou o processo morrer logo depois do envio. A resposta pode se perder com o pedido
+//     tendo chegado (ou não). Por isso o desfecho é sempre conferido DEPOIS, na tentativa nova
+//     (`boletim-estado.js`), e "sem resultado" é um estado legítimo, não um sucesso;
+//   · o que este mecanismo garante é o lado seguro: em caso de dúvida, **não repetir**. Nunca
+//     "repetir duas vezes por otimismo".
 // Regra de bolso: sem trava válida e sem prova, não age (fail closed).
 // Módulo puro: sem rede, sem disco, sem console. O cliente HTTP é injetado (`boletim-de-falhas.js`).
 'use strict';
