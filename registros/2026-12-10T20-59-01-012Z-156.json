@@ -1,0 +1,24 @@
+{
+  "quando": "2026-12-10T20:59:01.012Z",
+  "origem": "ao-vivo",
+  "pr": 156,
+  "sha": "54afb59e6aa3f8587137637093c9687d65e61f5b",
+  "mesclada": true,
+  "mergeSha": "3fa931e3e2e93d40655cd4e8ba2e165e72a22eb0",
+  "titulo": "boletim: diagnostica antes de escalar — o dono só recebe o que depende dele",
+  "barreira": "success",
+  "arquivos": [
+    "tools/boletim-de-falhas.js",
+    "tools/boletim-estado.js",
+    "tools/testes/boletim-estado.js"
+  ],
+  "essenciais": [],
+  "hoje": {
+    "decidiria": "recusar",
+    "motivo": "PR não está aberta"
+  },
+  "degrau4": {
+    "decidiria": "mesclar",
+    "motivo": "só arquivos não essenciais (3)"
+  }
+}
