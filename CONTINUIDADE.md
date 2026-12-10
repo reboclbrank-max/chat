@@ -2127,3 +2127,32 @@ processo filho e não aparece em argumento nem em mensagem. **O binário real do
 instalado nos runners**, então no CI o envio continua indisponível, com a mensagem "butler não está
 instalado neste ambiente". Nada foi enviado nem publicado no itch.io para testar — nem build, nem
 comentário, nem curtida.
+
+### Dashboard de marketing deixou de ser maquete (10/12, ciclo de melhoria)
+
+**O defeito, medido no arquivo.** `posts/marketing/dashboard.html` fazia
+`fetch('../publicados/', { method: 'OPTIONS' })` — sondagem de diretório que não devolve dado
+nenhum — e em seguida preenchia os cartões com um objeto literal chamado `mock`, atrás do
+comentário "Dados simulados para demonstração". Pior: escrevia "Nenhum alerta de queda detectado no
+momento" **sem ter fonte de alertas**, e a seção evergreen ficava em "Carregando…" para sempre.
+Numa página que se apresenta como painel de marketing, isso é afirmar saúde sem ter medido nada.
+
+**O conserto.** A página agora lê **duas fontes reais e só elas**: `metricas-resumo.json` (o mesmo
+arquivo que `tools/gerar-metricas-marketing.js` escreve) e `../evergreen/conteudos.json`. Três
+estados explícitos: resumo ausente → "Nenhum resumo encontrado… gere com
+`node tools/gerar-metricas-marketing.js` e faça merge"; resumo zerado → números em zero **com a
+frase "isso é diferente de tudo certo — é ausência de dado"**; resumo com dados → números, tabelas
+por rede e por formato e a data de geração. A seção de alertas saiu e entrou uma lista de
+**limites do painel** (sem fonte de alertas, resumo sob demanda, backups ficam no aparelho que
+publicou, nada sai do site). Toda inserção usa `textContent` — nenhum `innerHTML`.
+
+**Prova em navegador de verdade.** `chrome-headless-shell` servindo a pasta: sem resumo, os cartões
+ficam em "—" e a mensagem explica como gerar; com o resumo zerado do repositório, aparecem os
+zeros e a frase de ausência de dado; com um resumo fictício de 7 publicações, a página mostra
+7/6/1/2, a linha da rede com 100% e a data no rodapé. O catálogo evergreen lido do repositório
+aparece com 6 conteúdos.
+
+**Contrato permanente.** `tools/testes/dashboard-marketing.js` (10/10) reprova a volta do `mock`,
+da sondagem `OPTIONS`, da frase de alerta sem fonte, de domínio externo no `fetch`, de `innerHTML`,
+e **cruza os nomes dos campos com o gerador** — se um lado renomear `redesAtivas`, `porServico` ou
+`taxaSucesso`, o teste falha antes de a página mentir.
