@@ -227,7 +227,7 @@ async function main() {
     if (!trava) {
       trava = await pegarTrava();
       if (!trava.ok) {
-        pedidos.push({ a, situacao: 'trava-ocupada', detalhe: 'não repeti: ' + trava.motivo });
+        pedidos.push({ a, situacao: 'trava-ocupada', detalhe: trava.motivo });
         continue;
       }
     }
