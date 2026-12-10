@@ -1,0 +1,22 @@
+{
+  "quando": "2026-12-10T19:35:20.758Z",
+  "origem": "ao-vivo",
+  "pr": 152,
+  "sha": "485f88b2d780e8a40199f03f0aa6eb80d5062b9e",
+  "mesclada": false,
+  "mergeSha": null,
+  "titulo": "Boletim: corrige o \"não repeti: não repeti:\" na linha da trava",
+  "barreira": "success",
+  "arquivos": [
+    "tools/boletim-de-falhas.js"
+  ],
+  "essenciais": [],
+  "hoje": {
+    "decidiria": "recusar",
+    "motivo": "fora da faixa: tools/boletim-de-falhas.js"
+  },
+  "degrau4": {
+    "decidiria": "mesclar",
+    "motivo": "só arquivos não essenciais (1)"
+  }
+}
