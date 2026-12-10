@@ -145,5 +145,34 @@ ok('a sonda de autonomia é fixture: só dispatch, sem segredo, sem entrega — 
     'o nome do passo da sonda precisa ser infraestrutura conhecida, senão o portão trava');
 });
 
+// ── 4. corrida entre duas rodadas: a releitura sozinha não basta ────────────────────────────
+ok('a repetição automática só acontece DENTRO do workflow (onde o concurrency serializa)', () => {
+  const fonte = ler('tools/boletim-de-falhas.js');
+  assert.match(fonte, /const EM_ACTIONS = process\.env\.GITHUB_ACTIONS === 'true'/);
+  const iGate = fonte.indexOf("if (!EM_ACTIONS)");
+  const iDry = fonte.indexOf('if (DRY) {');
+  const iPost = fonte.indexOf('/rerun');
+  assert(iGate > 0 && iDry > 0 && iPost > 0);
+  assert(iGate < iPost, 'o portão de contexto tem de vir antes do POST');
+  assert(iGate < iDry, 'o portão de contexto tem de vir antes do modo seco');
+  assert.match(fonte, /fora-do-actions/);
+});
+
+ok('sem a credencial própria, ele relata e NÃO repete (nada de cair calado no token do workflow)', () => {
+  const fonte = ler('tools/boletim-de-falhas.js');
+  assert.match(fonte, /const TEM_PAT = Boolean\(process\.env\.GHPAT\)/);
+  assert.match(fonte, /if \(!TEM_PAT\)/);
+  assert.match(fonte, /sem-credencial/);
+  const iPat = fonte.indexOf('if (!TEM_PAT)');
+  assert(iPat < fonte.indexOf('/rerun'), 'a checagem de credencial vem antes do POST');
+});
+
+ok('o risco medido está escrito na fonte, não só na conversa', () => {
+  const fonte = ler('tools/boletim-de-falhas.js');
+  assert.match(fonte, /três POSTs de `rerun` simultâneos/);
+  assert.match(fonte, /coalesce/);
+  assert.match(fonte, /TOCTOU/);
+});
+
 console.log('\ncontrato do resultado das repetições: ' + certos + '/' + (certos + falhas));
 process.exit(falhas ? 1 : 0);
