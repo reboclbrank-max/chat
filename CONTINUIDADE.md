@@ -2102,3 +2102,28 @@ versão declarada indisponível teria sido silenciosamente ignorada. As duplicat
 (as idênticas sem mudança de comportamento; a perigosa, substituída pela declarada), o arquivo
 perdeu 421 linhas, e o teste novo `tools/testes/itch-disponibilidade.js` (10/10) falha se
 duplicata, puppeteer, login por formulário, chave em argumento ou chave em mensagem voltarem.
+
+### Comparação com a main antes do merge: o que é novo e o que já existia (10/12)
+
+Nenhuma comparação "no escuro": cada peça de métricas foi checada contra a `main`.
+
+| Peça | Já existia na main? | Estado real nesta entrega |
+|---|---|---|
+| `tools/gerar-metricas-marketing.js` | **não** | novo; lê `posts/publicados/`, que está **vazia** no repositório |
+| `posts/marketing/metricas-resumo.json` | **não** | novo; conteúdo `total: 0`, `redesAtivas: 0` |
+| `posts/marketing/dashboard.html` e `dashboard-avancado.html` | **não** | novos; **não leem** o resumo (um sonda `../publicados/` com `OPTIONS`, o outro é estático) |
+| `.github/workflows/metricas-marketing.yml` | **não** | removido nesta entrega; nunca existiu na main, nunca rodou |
+| `postarItch` e as integrações já publicadas | **sim** | inalteradas, byte a byte iguais às da main |
+
+**Conclusão declarada:** as métricas agregadas **não existem** — nem no dashboard, nem em lugar
+nenhum. O resumo é gerado **sob demanda** (`node tools/gerar-metricas-marketing.js`) e o resultado
+precisa de merge revisado. Não há agendamento, não há escrita automática, não há número inventado
+no painel. O que a entrega oferece é a peça pronta para o dia em que houver publicações e um painel
+que leia o arquivo.
+
+**itch.io, sem exagero no relato.** O envio por `butler` foi provado **apenas na ligação**: um
+`butler` falso, num diretório temporário, confirmou que a chave existente chega pelo ambiente do
+processo filho e não aparece em argumento nem em mensagem. **O binário real do butler não está
+instalado nos runners**, então no CI o envio continua indisponível, com a mensagem "butler não está
+instalado neste ambiente". Nada foi enviado nem publicado no itch.io para testar — nem build, nem
+comentário, nem curtida.
