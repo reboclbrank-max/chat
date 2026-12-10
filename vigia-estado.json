@@ -1,5 +1,5 @@
 {
- "verificado_em": "2026-12-10T14:28:31.501Z",
+ "verificado_em": "2026-12-10T15:28:34.898Z",
  "itens": {
   "Página do chat": {
    "ok": true,
@@ -41,6 +41,12 @@
    "falhas": 0,
    "causa": "saudavel",
    "evidencia": "bateria-recem-executada"
+  },
+  "Boletim de falhas": {
+   "ok": true,
+   "falhas": 0,
+   "causa": "saudavel",
+   "evidencia": "boletim-recente"
   },
   "itch Ceifalume": {
    "ok": true,
