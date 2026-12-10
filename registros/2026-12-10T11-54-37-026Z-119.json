@@ -1,0 +1,63 @@
+{
+  "quando": "2026-12-10T11:54:37.026Z",
+  "origem": "ao-vivo",
+  "pr": 119,
+  "sha": "860367d45b606351796af609cba6b4b1b5865c36",
+  "mesclada": true,
+  "mergeSha": "d255a71a3cf286a264f72cf8d2cbd872c25f9e67",
+  "titulo": "🎮📺 Remove limitações itch.io e YouTube",
+  "barreira": "success",
+  "arquivos": [
+    "CONTINUIDADE.md",
+    "ab-testing-avancado-browser.js",
+    "agendamento-fuso-horario-browser.js",
+    "agendamento-inteligente-browser.js",
+    "alerta-queda-recuperacao-browser.js",
+    "analise-concorrencia-browser.js",
+    "analise-hashtags-browser.js",
+    "analise-velocidade-resposta-browser.js",
+    "aprovacao-humana-browser.js",
+    "auditoria-acoes-browser.js",
+    "auto-correcao-aprendizado-browser.js",
+    "autoresponder-avancado-browser.js",
+    "backup-automatico-avancado-browser.js",
+    "calendario-editorial-browser.js",
+    "campanhas-automatizadas-browser.js",
+    "churn-preditivo-browser.js",
+    "deteccao-spam-comentarios-browser.js",
+    "detector-tendencias-browser.js",
+    "direto.html",
+    "evergreen-expandido-browser.js",
+    "funil-conversao-completo-browser.js",
+    "funil-utm-avancado-browser.js",
+    "gamificacao-marketing-browser.js",
+    "gerador-imagens-posts-browser.js",
+    "gestao-memoria-browser.js",
+    "historico-conteudo-browser.js",
+    "index.html",
+    "indicacao-tracking-browser.js",
+    "integracao-discord-browser.js",
+    "integracao-email-browser.js",
+    "integracao-telegram-browser.js",
+    "inteligencia-marketing-browser.js",
+    "ligar.html",
+    "limites-postagem-browser.js",
+    "limpar.html",
+    "ltv-cohorte-browser.js",
+    "memoria-github-browser.js",
+    "metas-acompanhamento-browser.js",
+    "moderacao-conteudo-browser.js",
+    "notificacoes-marketing-browser.js"
+  ],
+  "essenciais": [
+    "index.html"
+  ],
+  "hoje": {
+    "decidiria": "recusar",
+    "motivo": "PR não está aberta"
+  },
+  "degrau4": {
+    "decidiria": "recusar",
+    "motivo": "fora até da faixa hipotética: index.html"
+  }
+}
