@@ -177,7 +177,16 @@ function esc(t) {
   return String(t == null ? '' : t).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 }
 function quando(iso) {
-  try { return new Date(iso).toLocaleString('pt-BR').slice(0, 16); } catch (e) { return String(iso || ''); }
+  // O `toLocaleString('pt-BR')` devolve "11/10/2026, 22:52:03" (18 caracteres) e o `slice(0,16)`
+  // cortava o minuto: a tela mostrava "22:5". Aqui a data é montada por partes — nada de fatiar
+  // texto de formato que muda com o idioma do aparelho.
+  try {
+    const d = new Date(iso);
+    if (Number.isNaN(d.getTime())) return String(iso || '');
+    const dois = (n) => String(n).padStart(2, '0');
+    return dois(d.getDate()) + '/' + dois(d.getMonth() + 1) + '/' + d.getFullYear()
+      + ', ' + dois(d.getHours()) + ':' + dois(d.getMinutes());
+  } catch (e) { return String(iso || ''); }
 }
 
 function numeroSeguro(v, padrao) {
