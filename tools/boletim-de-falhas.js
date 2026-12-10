@@ -129,12 +129,21 @@ const clienteRefs = {
     const r = await bruto(`/repos/${REPO_TRAVA}/git/refs/tags/${nome}`, 'DELETE');
     return { ok: r.status === 204 || r.status === 404, status: r.status };
   },
+  // A prova de orfandade: a rodada dona já terminou? Só isso libera trava de outra rodada.
+  async estadoDoRun(repo, runId) {
+    if (!repo || !runId) return { erro: 'sem identificação' };
+    const r = await bruto(`/repos/${repo.includes('/') ? repo : OWNER + '/' + repo}/actions/runs/${runId}`);
+    if (r.status !== 200 || !r.dados) return { erro: r.status };
+    return { status: r.dados.status, conclusion: r.dados.conclusion };
+  },
 };
 
 const TRAVA = criarGerenciador(clienteRefs, { ttlMin: TTL_MIN, nome: NOME_TRAVA });
 // Token de dono: identifica ESTA rodada. Quem não é dono não repete e não apaga a trava alheia.
 const TOKEN_TRAVA = 'run' + (process.env.GITHUB_RUN_ID || 'local') + '-' +
   Math.random().toString(36).slice(2, 10);
+// A rodada dona vai gravada na trava: é o que permite PROVAR (API) que ela não pode mais agir.
+const NOSSA_RODADA = { repo: REPO_TRAVA, runId: Number(process.env.GITHUB_RUN_ID) || null };
 
 async function main() {
   const corte = Date.now() - JANELA_H * 3600 * 1000;
@@ -222,9 +231,12 @@ async function main() {
     }
     // Trava atômica: sem ela, outra rodada (de qualquer origem) poderia agir ao mesmo tempo.
     if (!trava) {
-      trava = await TRAVA.tomar(TOKEN_TRAVA);
+      trava = await TRAVA.tomar(TOKEN_TRAVA, NOSSA_RODADA);
       if (!trava.ok) {
-        pedidos.push({ a, situacao: 'trava-ocupada', detalhe: trava.motivo });
+        pedidos.push({
+          a, situacao: trava.sinalizar ? 'trava-orfa' : 'trava-ocupada',
+          detalhe: trava.sinalizar ? trava.motivo + ' — trava órfã SINALIZADA (não libero sem prova)' : trava.motivo
+        });
         continue;
       }
     }
@@ -287,7 +299,7 @@ async function main() {
     }
     if (p.situacao === 'recusada') return `${base} · pedido **recusado** pela API (nada foi repetido)`;
     if (p.situacao === 'ja-pedida') return `${base} · ${p.detalhe}`;
-    if (['fora-do-workflow-boletim', 'sem-credencial', 'trava-ocupada', 'trava-perdida'].includes(p.situacao)) return `${base} · não repeti: ${p.detalhe}`;
+    if (['fora-do-workflow-boletim', 'sem-credencial', 'trava-ocupada', 'trava-perdida', 'trava-orfa'].includes(p.situacao)) return `${base} · não repeti: ${p.detalhe}`;
     if (p.situacao === 'nao-agiu') return `${base} · não repeti: ${p.detalhe}`;
     return `${base} · ${p.detalhe}`;
   };
