@@ -21,10 +21,17 @@
  * CORRIDA ENTRE DUAS RODADAS (medido em 10/12, não suposto): três POSTs de `rerun` simultâneos na
  * MESMA execução voltaram todos 201 e o GitHub criou **uma só** tentativa 2 — ele coalesce. Mas 201
  * é ambíguo (não diz se agiu) e a releitura antes do POST sozinha é TOCTOU: se a tentativa 2 for
- * rápida, um segundo POST chega depois dela e vira tentativa 3. Por isso a ação automática agora tem
- * uma terceira condição: **só roda DENTRO do workflow** (`GITHUB_ACTIONS`), onde o
- * `concurrency: boletim-falhas` do arquivo garante uma rodada por vez. Rodada local (ou script
- * solto) continua detectando, classificando e relatando — e não repete nada.
+ * rápida, um segundo POST chega depois dela e vira tentativa 3.
+ *
+ * LIMITE EXPLÍCITO (ressalva do dono): `GITHUB_ACTIONS=true` **não é trava**. O `concurrency` é por
+ * workflow — outro workflow que chamasse este script rodaria fora do grupo `boletim-falhas`. Por isso
+ * a ação automática exige TRÊS coisas, e as três são verificadas em código:
+ *   1. identidade: `GITHUB_WORKFLOW_REF` do próprio workflow do boletim (`boletim-trava.js`);
+ *   2. credencial própria (`GHPAT`) — sem ela, relata em vez de cair calado no token do workflow;
+ *   3. **trava atômica**: tag anotada de nome fixo `refs/tags/trava-boletim` (a segunda criação
+ *      recebe 422 do GitHub), com TTL de 15 min para não travar o boletim para sempre. Sem trava,
+ *      NÃO age (fail closed).
+ * Rodada local (ou script solto) continua detectando, classificando e relatando — e não repete nada.
  *
  * Uso: BOLETIM_DRY=1 node tools/boletim-de-falhas.js   (só mostra, não repete e não publica)
  *      node tools/boletim-de-falhas.js                 (age dentro dos limites acima)
@@ -33,6 +40,7 @@
 
 const { planejarAcoes, deveAgirAgora } = require('./boletim-acoes');
 const { lerPendencias, comPendencias, avaliarPendencia, pendenciasQueFicam } = require('./boletim-estado');
+const { NOME_TRAVA, TTL_MIN, contextoPermitido, avaliarTrava } = require('./boletim-trava');
 
 const OWNER = 'reboclbrank-max';
 const REPOS = ['site', 'base', 'chat', 'agente', 'motor'];
@@ -42,10 +50,13 @@ const ALVO = process.env.BOLETIM_REPO || 'agente';
 const JANELA_H = 24;
 const TOKEN = process.env.GHPAT || process.env.GITHUB_TOKEN || '';
 const DRY = process.env.BOLETIM_DRY === '1';
-// Terceira condição da repetição automática: o workflow é o único executor, porque só ali o
-// `concurrency: boletim-falhas` (cancel-in-progress: false) serializa as rodadas de verdade.
-const EM_ACTIONS = process.env.GITHUB_ACTIONS === 'true';
+// Terceira condição da repetição automática: identidade do workflow (só o boletim age) — porque
+// `GITHUB_ACTIONS` sozinho não é trava: qualquer outro workflow que chamasse este script agiria fora
+// do grupo `boletim-falhas`.
+const CONTEXTO = contextoPermitido(process.env);
 const TEM_PAT = Boolean(process.env.GHPAT);
+// Repositório onde a trava é tomada (o mesmo que roda o workflow).
+const REPO_TRAVA = process.env.GITHUB_REPOSITORY || `${OWNER}/chat`;
 // Quanto esperar a tentativa nova terminar, dentro da MESMA rodada. Curto de propósito: se passar,
 // o resultado fica como pendência e a próxima rodada confere — melhor do que gastar runner.
 const ESPERA_MS = Number(process.env.BOLETIM_ESPERA_MS || 90000);
@@ -72,6 +83,61 @@ function agora() {
 }
 
 const dormir = (ms) => new Promise((r) => setTimeout(r, ms));
+
+// ── trava atômica ───────────────────────────────────────────────────────────────────────────────
+async function bruto(caminho, metodo = 'GET', corpo = null) {
+  const r = await fetch(`https://api.github.com${caminho}`, {
+    method: metodo,
+    headers: { Authorization: `Bearer ${TOKEN}`, Accept: 'application/vnd.github+json', 'User-Agent': 'boletim-de-falhas', 'Content-Type': 'application/json' },
+    body: corpo ? JSON.stringify(corpo) : undefined,
+  });
+  let dados = null;
+  try { dados = await r.json(); } catch (e) { dados = null; }
+  return { status: r.status, dados };
+}
+
+async function lerTrava() {
+  const { status, dados } = await bruto(`/repos/${REPO_TRAVA}/git/ref/tags/${NOME_TRAVA}`);
+  if (status === 404) return { existe: false, criadaEm: null };
+  if (status !== 200) return { existe: true, criadaEm: null, erro: status };
+  let criadaEm = null;
+  if (dados && dados.object && dados.object.type === 'tag') {
+    const t = await bruto(`/repos/${REPO_TRAVA}/git/tags/${dados.object.sha}`);
+    if (t.status === 200 && t.dados && t.dados.tagger) criadaEm = t.dados.tagger.date;
+  }
+  return { existe: true, criadaEm };
+}
+
+async function pegarTrava() {
+  const atual = await lerTrava();
+  const veredito = avaliarTrava(atual.existe, atual.criadaEm, new Date(), TTL_MIN);
+  if (veredito.limpar) {
+    await bruto(`/repos/${REPO_TRAVA}/git/refs/tags/${NOME_TRAVA}`, 'DELETE');
+  }
+  if (!veredito.pode) return { ok: false, motivo: veredito.porque };
+  const head = await bruto(`/repos/${REPO_TRAVA}/git/ref/heads/main`);
+  const sha = head.dados && head.dados.object ? head.dados.object.sha : null;
+  if (!sha) return { ok: false, motivo: 'não consegui ler o commit da main para amarrar a trava' };
+  const tag = await bruto(`/repos/${REPO_TRAVA}/git/tags`, 'POST', {
+    tag: NOME_TRAVA,
+    message: 'trava do boletim de falhas — tomada para uma rodada de decisão',
+    object: sha, type: 'commit',
+    tagger: { name: 'boletim-de-falhas', email: 'boletim@local', date: new Date().toISOString().replace(/\.\d+Z$/, 'Z') },
+  });
+  if (tag.status !== 201 || !tag.dados || !tag.dados.sha) {
+    return { ok: false, motivo: 'não consegui criar a tag da trava (HTTP ' + tag.status + ')' };
+  }
+  const ref = await bruto(`/repos/${REPO_TRAVA}/git/refs`, 'POST', { ref: `refs/tags/${NOME_TRAVA}`, sha: tag.dados.sha });
+  if (ref.status !== 201) {
+    return { ok: false, motivo: 'a trava foi tomada por outra rodada no meio do caminho (HTTP ' + ref.status + ')' };
+  }
+  return { ok: true, nome: NOME_TRAVA };
+}
+
+async function soltarTrava() {
+  const { status } = await bruto(`/repos/${REPO_TRAVA}/git/refs/tags/${NOME_TRAVA}`, 'DELETE');
+  return status === 204 || status === 404;
+}
 
 async function main() {
   const corte = Date.now() - JANELA_H * 3600 * 1000;
@@ -135,15 +201,18 @@ async function main() {
   // ── 3. agir: só o que passou nos dois portões, nunca duas vezes na mesma execução ───────────
   const jaPedidas = new Set(pendenciasAntigas.map((p) => `${p.repo}#${p.run_id}`));
   const pedidos = [];
+  let trava = null;
+  try {
   for (const a of automaticas) {
     const chave = `${a.repo}#${a.run_id}`;
     if (jaPedidas.has(chave)) {
       pedidos.push({ a, situacao: 'ja-pedida', detalhe: 'já havia um pedido de repetição em aberto — não repito o pedido' });
       continue;
     }
-    // Fora do workflow não há `concurrency`: melhor não agir do que arriscar repetição dupla.
-    if (!EM_ACTIONS) {
-      pedidos.push({ a, situacao: 'fora-do-actions', detalhe: 'repetição automática só dentro do workflow (é o `concurrency` que garante uma rodada por vez); rodada local apenas relata' });
+    // Identidade: `GITHUB_ACTIONS` não é trava — outro workflow rodando este script agiria fora do
+    // grupo `boletim-falhas`. Só o próprio workflow do boletim age.
+    if (!CONTEXTO.permitido) {
+      pedidos.push({ a, situacao: 'fora-do-workflow-boletim', detalhe: CONTEXTO.porque + ' — nada foi repetido' });
       continue;
     }
     if (!TEM_PAT) {
@@ -154,7 +223,15 @@ async function main() {
       pedidos.push({ a, situacao: 'seca', detalhe: 'modo seco: mostraria o pedido e não faria' });
       continue;
     }
-    // Trava de corrida: relê a execução imediatamente antes de agir.
+    // Trava atômica: sem ela, outra rodada (de qualquer origem) poderia agir ao mesmo tempo.
+    if (!trava) {
+      trava = await pegarTrava();
+      if (!trava.ok) {
+        pedidos.push({ a, situacao: 'trava-ocupada', detalhe: 'não repeti: ' + trava.motivo });
+        continue;
+      }
+    }
+    // E relê a execução imediatamente antes de agir.
     const atual = await api(`/repos/${OWNER}/${a.repo}/actions/runs/${a.run_id}`);
     const veredito = deveAgirAgora(atual);
     if (!veredito.agir) {
@@ -190,6 +267,10 @@ async function main() {
         : { situacao: 'pendente', porque: 'ainda rodando quando esta rodada terminou — confiro na próxima' };
     }
   }
+  } finally {
+    // Solta a trava mesmo se algo estourar no meio. Trava órfã também tem TTL (15 min).
+    if (trava && trava.ok) await soltarTrava();
+  }
 
   // ── 5. texto do relatório ───────────────────────────────────────────────────────────────────
   const linhaPedido = (p) => {
@@ -203,7 +284,7 @@ async function main() {
     }
     if (p.situacao === 'recusada') return `${base} · pedido **recusado** pela API (nada foi repetido)`;
     if (p.situacao === 'ja-pedida') return `${base} · ${p.detalhe}`;
-    if (p.situacao === 'fora-do-actions' || p.situacao === 'sem-credencial') return `${base} · não repeti: ${p.detalhe}`;
+    if (['fora-do-workflow-boletim', 'sem-credencial', 'trava-ocupada'].includes(p.situacao)) return `${base} · não repeti: ${p.detalhe}`;
     if (p.situacao === 'nao-agiu') return `${base} · não repeti: ${p.detalhe}`;
     return `${base} · ${p.detalhe}`;
   };
