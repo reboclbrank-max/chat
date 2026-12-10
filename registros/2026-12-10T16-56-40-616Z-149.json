@@ -1,0 +1,30 @@
+{
+  "quando": "2026-12-10T16:56:40.616Z",
+  "origem": "ao-vivo",
+  "pr": 149,
+  "sha": "7f3a2a6444604ed4e9aaab0447cd27b4e3933028",
+  "mesclada": false,
+  "mergeSha": null,
+  "titulo": "Boletim: \"repetição pedida\" não é \"corrigido\"; repetição só em workflow de validação",
+  "barreira": "success",
+  "arquivos": [
+    ".github/workflows/sonda-autonomia.yml",
+    "tools/boletim-acoes.js",
+    "tools/boletim-de-falhas.js",
+    "tools/boletim-estado.js",
+    "tools/testes/boletim-acoes.js",
+    "tools/testes/boletim-estado.js",
+    "tools/testes/roda-testes.js"
+  ],
+  "essenciais": [
+    ".github/workflows/sonda-autonomia.yml"
+  ],
+  "hoje": {
+    "decidiria": "recusar",
+    "motivo": "fora da faixa: .github/workflows/sonda-autonomia.yml, tools/boletim-acoes.js, tools/boletim-de-falhas.js…"
+  },
+  "degrau4": {
+    "decidiria": "recusar",
+    "motivo": "fora até da faixa hipotética: .github/workflows/sonda-autonomia.yml"
+  }
+}
