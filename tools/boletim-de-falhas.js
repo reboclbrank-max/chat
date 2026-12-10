@@ -15,9 +15,16 @@
  *      NENHUM job — uma falha no checkout de um job não prova que os outros não fizeram efeito.
  *      Publicar, enviar mensagem, alterar dado externo ou ação irreversível: nunca.
  *
- * Além disso: trava de corrida (relê a execução antes de agir, então duas rodadas simultâneas não
- * pedem a mesma repetição duas vezes), teto de 3 por rodada, `concurrency: boletim-falhas` no
- * workflow e `run_attempt > 1` como trava de laço.
+ * Além disso: trava de corrida (relê a execução antes de agir), teto de 3 por rodada,
+ * `concurrency: boletim-falhas` no workflow e `run_attempt > 1` como trava de laço.
+ *
+ * CORRIDA ENTRE DUAS RODADAS (medido em 10/12, não suposto): três POSTs de `rerun` simultâneos na
+ * MESMA execução voltaram todos 201 e o GitHub criou **uma só** tentativa 2 — ele coalesce. Mas 201
+ * é ambíguo (não diz se agiu) e a releitura antes do POST sozinha é TOCTOU: se a tentativa 2 for
+ * rápida, um segundo POST chega depois dela e vira tentativa 3. Por isso a ação automática agora tem
+ * uma terceira condição: **só roda DENTRO do workflow** (`GITHUB_ACTIONS`), onde o
+ * `concurrency: boletim-falhas` do arquivo garante uma rodada por vez. Rodada local (ou script
+ * solto) continua detectando, classificando e relatando — e não repete nada.
  *
  * Uso: BOLETIM_DRY=1 node tools/boletim-de-falhas.js   (só mostra, não repete e não publica)
  *      node tools/boletim-de-falhas.js                 (age dentro dos limites acima)
@@ -35,6 +42,10 @@ const ALVO = process.env.BOLETIM_REPO || 'agente';
 const JANELA_H = 24;
 const TOKEN = process.env.GHPAT || process.env.GITHUB_TOKEN || '';
 const DRY = process.env.BOLETIM_DRY === '1';
+// Terceira condição da repetição automática: o workflow é o único executor, porque só ali o
+// `concurrency: boletim-falhas` (cancel-in-progress: false) serializa as rodadas de verdade.
+const EM_ACTIONS = process.env.GITHUB_ACTIONS === 'true';
+const TEM_PAT = Boolean(process.env.GHPAT);
 // Quanto esperar a tentativa nova terminar, dentro da MESMA rodada. Curto de propósito: se passar,
 // o resultado fica como pendência e a próxima rodada confere — melhor do que gastar runner.
 const ESPERA_MS = Number(process.env.BOLETIM_ESPERA_MS || 90000);
@@ -130,6 +141,15 @@ async function main() {
       pedidos.push({ a, situacao: 'ja-pedida', detalhe: 'já havia um pedido de repetição em aberto — não repito o pedido' });
       continue;
     }
+    // Fora do workflow não há `concurrency`: melhor não agir do que arriscar repetição dupla.
+    if (!EM_ACTIONS) {
+      pedidos.push({ a, situacao: 'fora-do-actions', detalhe: 'repetição automática só dentro do workflow (é o `concurrency` que garante uma rodada por vez); rodada local apenas relata' });
+      continue;
+    }
+    if (!TEM_PAT) {
+      pedidos.push({ a, situacao: 'sem-credencial', detalhe: 'sem a credencial que fala com a API de Actions nesta rodada — nada foi repetido' });
+      continue;
+    }
     if (DRY) {
       pedidos.push({ a, situacao: 'seca', detalhe: 'modo seco: mostraria o pedido e não faria' });
       continue;
@@ -183,6 +203,7 @@ async function main() {
     }
     if (p.situacao === 'recusada') return `${base} · pedido **recusado** pela API (nada foi repetido)`;
     if (p.situacao === 'ja-pedida') return `${base} · ${p.detalhe}`;
+    if (p.situacao === 'fora-do-actions' || p.situacao === 'sem-credencial') return `${base} · não repeti: ${p.detalhe}`;
     if (p.situacao === 'nao-agiu') return `${base} · não repeti: ${p.detalhe}`;
     return `${base} · ${p.detalhe}`;
   };
