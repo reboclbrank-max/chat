@@ -1,0 +1,24 @@
+{
+  "quando": "2026-12-10T21:20:18.323Z",
+  "origem": "ao-vivo",
+  "pr": 157,
+  "sha": "724fa10f1e9c5ed1e901f43ad8b5b774218b7245",
+  "mesclada": false,
+  "mergeSha": null,
+  "titulo": "boletim: «não achei» não é «resolvido»; fluxo verde não é desfecho da execução que falhou",
+  "barreira": "success",
+  "arquivos": [
+    "tools/boletim-de-falhas.js",
+    "tools/boletim-estado.js",
+    "tools/testes/boletim-estado.js"
+  ],
+  "essenciais": [],
+  "hoje": {
+    "decidiria": "recusar",
+    "motivo": "fora da faixa: tools/boletim-de-falhas.js, tools/boletim-estado.js, tools/testes/boletim-estado.js"
+  },
+  "degrau4": {
+    "decidiria": "mesclar",
+    "motivo": "só arquivos não essenciais (3)"
+  }
+}
