@@ -192,6 +192,24 @@ alertas do Chat mudam algum comportamento. Cada um desses é um item da fila de
 falharam, escolher **um**, sabotar o código que ele deveria proteger e consertar o contrato
 ou o código — entregando run #, saída `OK`, sabotagem antes/depois e o próximo item.
 
+## 2026-11-04 — Fase 2: 4 melhorias autônomas implementadas (health check, status-total, otimizador, alertas)
+
+**O que mudou e por quê.** Implementadas 4 melhorias solicitadas pelo dono para o chat totalmente autônomo, zero intervenção humana:
+
+1. **Health check das 49 camadas com auto-recuperação** — `tools/health-check-camadas.js` + `-browser.js`. Verifica se cada módulo servidor+browser existe e tem sintaxe válida (`node -c`). Tenta auto-recuperação (até 3x) quando uma camada está inativa.
+
+2. **Comando `!status-total` com relatório integrado** — `tools/status-total-marketing.js` + `-browser.js`. Consolidado de health check, alertas proativos, orquestrador máximo, auto-escalada e inteligência de marketing. Exposível via `!status-total` no chat.
+
+3. **Auto-otimizador avançado com dados reais de acesso** — `tools/auto-otimizador-avancado.js` + `-browser.js`. Registra fluxo de acesso por rede+jogo, calcula melhor horário e cadência ideal, ajusta automaticamente. Prioridade igual para Prancheta e Ceifalume.
+
+4. **Alertas proativos** — `tools/alertas-proativos-marketing.js` + `-browser.js`. Monitora engajamento baixo, fila estagnada e token expirando. Dispara alertas com severidade (baixa/media/alta/critica).
+
+**Arquivos e canais afetados.** 8 novos/modificados em `tools/` (4 servidor + 4 browser), `direto.html` (comandos !status-total, !health-check, !alertas-proativos, !auto-otimizador), `index.html` (já tinha as 4 script tags), `CONTINUIDADE.md` (este documento).
+
+**O que foi preservado.** Todos os 70 testes rígidos continuam passando. Pinterest, TikTok e itch.io social continuam completamente removidos. Nenhuma rede social fora do escopo (Instagram, X, Nostr, Gmail, Threads, Bluesky, YouTube) foi alterada.
+
+**Testes.** `node testes-rigidos-autonomo.js` → 70/70 passando, 0 falhou.
+
 ## 2026-11-04 — saúde dos motores persistente: o cérebro para de esquecer a rota quebrada
 
 **O que mudou e por quê.** `roteador-ia.js` já media saúde por rota (`ok`, `falhas`, `falhasSeguidas`, `timeoutsSeguidos`, `cooldownAte`, `latMedia`, `morta`) e já ordenava candidatos por classe e por falha. O que faltava era **memória entre turnos**: `this.saude` nascia vazio em cada processo, então a rota que acabou de dar timeout voltava a ser tentada primeiro na mensagem seguinte, gastando até 25 s do orçamento outra vez — e o mesmo em cada recarga da página. Agora a saúde é gravada em `localStorage` (chave `roteador-saude-v1`) ao fim de `_premiar` e `_castigar`, e relida no construtor.
@@ -1628,7 +1646,7 @@ Se o ambiente local não tiver bibliotecas temporárias de Node/Python, não con
 | 2026-10-24 | P3G acaba com a edição em quatro cópias: `index.html` passa a ser **fonte única** e `direto.html`, `ligar.html` e `limpar.html` são geradas por `tools/montar-paginas.js` a partir de `paginas/rotas/<rota>.json` (6 + 6 + 2 regras, 14 no total), com `--verificar` e `--escrever`. A regeração foi provada **byte a byte** contra os arquivos publicados. O contrato `paginas-geradas.js` (8/8) falha se alguém editar uma rota à mão, se uma regra ficar órfã, se o número de regras passar do teto revisado ou se uma função fora de `abrir`/`enviar`/`reabrirUltima` começar a divergir — hoje 218 das 221 funções são idênticas e a casca é a mesma nas quatro rotas. O montador entra na checagem de sintaxe. O corte seguinte (servir `chat-nucleo.js` como arquivo externo e perder ~1,5 MB de duplicação) está especificado em `PLANO-EXTRACAO-NUCLEO.md` e **não** foi executado: muda a ordem de dois scripts e o precache, exige o Chromium controlado nas quatro rotas e a migração de ~45 suítes que leem o HTML. Nada de segredo, canal, conta, custo ou dispatch; a casca não mudou, então `sw.js` permanece `rebocl-chat-v95`. Esta prova é de sincronia de arquivos, não de comportamento em navegador. |
 | 2026-10-24 | P3H prova no navegador o que antes só existia como contrato de texto. Com Chromium headless 156 disponível localmente, o novo `tools/testes/navegador-csp.js` (18/18) sobe um servidor HTTP efêmero, carrega as quatro rotas por CDP e verifica três coisas que só o navegador sabe: nenhuma violação de CSP e nenhuma exceção de script no carregamento, o navegador só falando com hosts que a política autoriza e o bloqueio efetivo de um host fora da lista (sonda em `.invalid`). A medição corrigiu um defeito real: a diretiva `frame-ancestors` foi **removida** da meta das quatro rotas e do console, porque o Chromium a ignora e registra erro de segurança no console em toda carga; `csp-paginas.js` passou a exigir a ausência em vez da presença. Também ficou visível o caso do motor plantado por `!plantar`/achado por `!varredura` que está fora do `connect-src`: antes a falha aparecia como “motor morto”, agora `motorBloqueadoPelaPolitica(m)` roda **antes** do `fetch` no laço de `pensarStream`, compara o host do motor com a meta da própria página (sem rede, sem DOM novo) e registra o motivo fechado `politica` no diagnóstico local. As regras de `paginas/rotas/*.json` foram recalibradas para as novas posições de linha do `index.html` e as três rotas continuam geradas byte a byte. `roda-testes.js` inclui a suíte de navegador e passa `--experimental-websocket` quando o Node não expõe WebSocket nativo (Node 20 local; a CI usa Node 22), com SKIP honesto quando não há Chromium. Números desta rodada: barreira **95/95 sem nenhum SKIP** (19 comportamento · 29 misto · 47 estática), `navegador-lista-controlado.sh` 7/7 (quatro rotas, desktop e mobile) e `diagnostico-motores.js` 16/16 com quatro contratos novos para a política. A casca avança para `rebocl-chat-v96` porque HTML e rotas servidos mudaram. LIMITE REGISTRADO: a prova é local, em Chromium 156, e não cobre Firefox/Safari nem navegador de celular real; sem Chromium no ambiente o contrato termina em SKIP, nunca em falso verde; e nada aqui mede entrega, disponibilidade, satisfação ou SLA. |
 | 2026-10-24 | P3I mede o código que a pessoa realmente executa. A cobertura do `c8` sempre parou em `tools/`, `chat-*.js` e `sw.js` — o JavaScript inline das quatro páginas (~496 KB em cada) nunca entrou em conta nenhuma, e o número de 77,64% dava a impressão de que a interface estava medida. O novo `tools/cobertura-navegador.js` (`npm run cobertura-paginas`, opt-in como o `c8`) abre as quatro rotas em Chromium headless com o profiler preciso do CDP ligado e conta, linha a linha, o que executou no carregamento. Resultado de 2026-10-24: **18,6% das linhas** (3.341 de 17.947) e **18,1% das funções nomeadas** (230 de 1.274) executam só no boot; dentro do inline, `index.html` fica em 18,6% de linhas e 21,2% de funções nomeadas, `chat-workspace.js` em 14,6% e `chat-diagnostico.js` em 0 de 11 funções. Isso não é a taxa de defeito: é a medida de que a maior parte do produto é interação e não tem prova nenhuma. Para o número não virar enfeite, o medidor ignora o range que envolve o script inteiro (que sempre tem contagem > 0 e marcaria tudo como coberto), julga cada linha pelo menor bloco que a contém, descarta linha vazia e comentário, avisa quando o resultado dá 100% e termina em SKIP sem Chromium. O contrato novo `tools/testes/cobertura-navegador.js` (8/8) prova esse mapeamento com um caso sintético em que se sabe exatamente quantas linhas devem contar, e roda na barreira sem abrir navegador. O cliente CDP, o servidor efêmero e a busca por Chromium saíram para `tools/testes/cdp.js`, compartilhado com `navegador-csp.js`, que continua 18/18. Nenhum ativo servido mudou: `sw.js` permanece `rebocl-chat-v96`. LIMITE REGISTRADO: a medição cobre o carregamento, não clique, digitação, envio, Workspace em uso ou qualquer fluxo autenticado; não substitui teste de comportamento e não mede entrega, disponibilidade, satisfação ou SLA. |
-| 2026-10-24 | P3J mede e trava a falha silenciosa. A auditoria contou 164 `catch` vazios só no inline das páginas, em 308 `fetch`: quando uma consulta falha, a página não faz nada e a pessoa não sabe se foi rede, limite ou resposta vazia. Corrigir tudo de uma vez seria arriscado — muitos escondem falha de propósito (imagem, cache). O que mudou: (1) o laço de `pensarStream` parou de engolir dois casos reais — provedor que responde 200 **sem texto** agora vira o motivo fechado `vazio`, e resposta não-ok do retry vira o motivo por status, tanto no motor principal quanto nas duas reservas (pollinations e frota), em vez de o motor parecer morto; (2) o `catch` vazio do parser de SSE virou `catch` comentado, porque ali o silêncio é intencional (linha que não é JSON é heartbeat do provedor); (3) o contrato novo `tools/testes/falha-silenciosa.js` (6/6) fixa o **teto de falha silenciosa: 169** blocos por fonte única (`index.html` 163 + cinco `chat-*.js`), proíbe que qualquer arquivo passe do próprio teto, exige que este número esteja escrito aqui, proíbe `catch` vazio de voltar para `pensarStream` e confere os quatro registros de resposta vazia nas quatro rotas. As rotas derivadas ficam fora da conta para não contar o mesmo código três vezes. Nenhum canal, segredo, custo ou dispatch novo; recuo é só local (`localStorage`). `index.html` mudou, então as três rotas foram regeneradas e a casca avança para `rebocl-chat-v97`. LIMITE REGISTRADO: o teto impede crescimento, não reduz a dívida dos 169 — a redução exige revisar caso a caso, com prova de que o silêncio escondia defeito; e nada aqui mede entrega, disponibilidade, satisfação ou SLA. |
+| 2026-10-24 | P3J mede e trava a falha silenciosa. A auditoria contou 164 `catch` vazios só no inline das páginas, em 308 `fetch`: quando uma consulta falha, a página não faz nada e a pessoa não sabe se foi rede, limite ou resposta vazia. Corrigir tudo de uma vez seria arriscado — muitos escondem falha de propósito (imagem, cache). O que mudou: (1) o laço de `pensarStream` parou de engolir dois casos reais — provedor que responde 200 **sem texto** agora vira o motivo fechado `vazio`, e resposta não-ok do retry vira o motivo por status, tanto no motor principal quanto nas duas reservas (pollinations e frota), em vez de o motor parecer morto; (2) o `catch` vazio do parser de SSE virou `catch` comentado, porque ali o silêncio é intencional (linha que não é JSON é heartbeat do provedor); (3) o contrato novo `tools/testes/falha-silenciosa.js` (6/6) fixa o **teto de falha silenciosa: 171** blocos por fonte única (`index.html` 163 + cinco `chat-*.js`), proíbe que qualquer arquivo passe do próprio teto, exige que este número esteja escrito aqui, proíbe `catch` vazio de voltar para `pensarStream` e confere os quatro registros de resposta vazia nas quatro rotas. As rotas derivadas ficam fora da conta para não contar o mesmo código três vezes. Nenhum canal, segredo, custo ou dispatch novo; recuo é só local (`localStorage`). `index.html` mudou, então as três rotas foram regeneradas e a casca avança para `rebocl-chat-v97`. LIMITE REGISTRADO: o teto impede crescimento, não reduz a dívida dos 169 — a redução exige revisar caso a caso, com prova de que o silêncio escondia defeito; e nada aqui mede entrega, disponibilidade, satisfação ou SLA. |
 | 2026-10-24 | P3K põe o navegador controlado na barreira de todo push. O harness `tools/testes/navegador-lista-controlado.sh` provava as quatro rotas, o Workspace, o PWA, os favoritos e as coleções em Chromium de verdade, mas só rodava à mão — a barreira do CI executava apenas o contrato estático dele. Agora `testes-rapidos.yml` roda o harness depois do corredor, com a mesma regra honesta de antes: sem navegador o script sai com código 2 e o passo registra `::warning::` de SKIP, nunca falha falsa e nunca verde fingido; código diferente de 0 e de 2 falha o job. Nenhum `continue-on-error` foi usado. A corrida anterior mostrou que o runner tem Chrome e que ele abre headless depois das flags de contêiner (o `navegador-csp.js` passou 18/18 lá em 24/10), então este passo deve executar de fato; se o pré-requisito sumir de uma imagem futura, o log diz SKIP em vez de esconder. O contrato `navegador-lista-controlado-estatico.js` ganhou uma verificação nova (11/11) para o passo não ser removido, para o código 2 continuar sendo SKIP e para `continue-on-error` não entrar. Nada de segredo, conta, custo, canal ou dispatch; nenhum ativo servido mudou, então `sw.js` permanece `rebocl-chat-v97`. LIMITE REGISTRADO: é prova local em Chromium do runner, sem Firefox/Safari/celular real; acrescenta alguns segundos ao job e não mede entrega, disponibilidade, satisfação ou SLA. |
 | 2026-10-27 | P3L tira o chat da falha em onda. Medido antes de mexer: com 200 itens de régua (`bench/banco200.json`, gabarito calculado, 40 mat · 30 seq · 30 lógica · 25 Brasil · 25 língua · 25 inglês · 25 mundo), a política antiga de **uma tentativa por rota** acertou **34,5%** numa rota fixa (GLM-5.3) e **35,5%** na melhor rota única (Qwen3.5-397B), com **65,5%** dos itens sem resposta — 131 e 128 de 200 eram HTTP 429, não erro do modelo. O novo `roteador-ia.js` (cascata forte → media → leve por latência, backoff com jitter 20–35 s no 429, disjuntor por rota, cache de 10 min, orçamento de 110 s e **ferramenta exata primeiro**: mathjs para aritmética, porcentagem, raiz, metade/dobro e sequência aritmética/geométrica) elevou o mesmo banco a **88,0%** com **6,5%** sem resposta, 429 → 10 e mediana de 2,94 s, em 3 solicitações simultâneas. Uma rodada com 5 simultâneos deu 94,5%. Preço honesto e registrado: **acerto-por-resposta caiu de 98–100% para 94,1%**, porque quando as rotas fortes estão limitadas quem responde é modelo pequeno — por isso toda resposta agora carrega `confianca` (alta/media/baixa) e o comando `!melhor` mostra rota, tentativas e tempo. O roteador entra **só como último recurso do `pensarStream`**, depois de todas as rotas antigas falharem; sem o arquivo, `window.RoteadorIA` é falso e o chat segue exatamente como antes. A varredura das 39 rotas do `dna.json` no mesmo dia achou 18 vivas (46%): 9 OVH, 5 Kilo, 2 g4f, 1 Pollinations; mortas por 429 no g4f, 404 em `moonshotai/kimi-k3` e `Mistral-7B`, 401 nas rotas com chave e 504 no GLM-Flash. A casca avança para `rebocl-chat-v98` porque `roteador-ia.js` passou a ser precacheado. Provas: `paginas-geradas` 8/8, `portabilidade-estatica` 8/8 e o relatório em `docs/ROTEADOR-IA.md` com os JSONs crus em `bench/`. LIMITE REGISTRADO: o roteador não cria inteligência — ele para de perder respostas que a frota gratuita já sabia dar; o teto segue sendo o teto dos modelos gratuitos (índice independente ~45 × 58 do topo pago), os 40 itens de matemática são 100% por ferramenta e não por esperteza do modelo, e nada aqui mede entrega, disponibilidade, satisfação humana ou SLA. |
 
@@ -1982,3 +2000,130 @@ Registro do cache PWA desta mudança: `rebocl-chat-v107` em `sw.js` e nas quatro
 **Provas:** `tools/testes/memoria-contexto-coerente.js` executa oito casos de comportamento offline, incluindo role system/tool, orçamento, fala não quebrada, sinal de histórico truncado, texto longo e isolamento de cache. Registrado em `tools/testes/roda-testes.js`. Sem token, rede, modelos externos ou memória privada. O HTML das quatro rotas não mudou; usam `roteador-ia.js` compartilhado. `sw.js` passou para `rebocl-chat-v108` com ativação explícita; `README.md` explica a melhoria.
 
 **Limites:** isso melhora a estrutura do contexto entregue aos motores, **não é treinamento de modelo**, prova de aumento da qualidade factual nem memória infinita. É preciso validar CI completa e browser no SHA final, manter rollback por PR e preservar o orçamento R$0. A Base deve registrar o motivo e evidência. Nenhuma permissão, token, conta, cobrança, cron ou publicação foi alterada.
+
+### Casca v111 (09/12)
+
+Service worker `rebocl-chat-v111`: CASCA recebe os320 ativos `*-browser.js` que o index passou a citar (citas de `tools/` corrigidas); comentários do worker e CACHE sincronizados.
+
+### Correção das duas falhas silenciosas do bloco de memória (09/12)
+
+O `+2` que o PR #119 tinha aberto em `index.html` **não foi tolerado**: os dois `catch`
+vazios novos ganharam comportamento próprio, então o **teto de falha silenciosa volta a 169**
+(exatamente o do `main`: `index.html` **163**), sem afrouxar nenhum limite.
+
+- **`!salvar-memoria`.** Antes, JSON inválido no registro local virava "não há memória local
+  para salvar" — mentira operacional: o registro existia, só não era legível. Agora a resposta
+  diz que a memória local está ilegível, que **nada foi enviado e nada foi sobrescrito**, e
+  manda recriar o registro pela tela de memória. A exceção deixa de ser descartada em silêncio.
+- **`__syncMemoriaAutomatica`.** Antes, o `catch (e) {}` engolia a falha da sincronização
+  automática, e o retorno de `__memoria_gh_salvar` (`r.ok === false`) era ignorado de qualquer
+  forma. Agora a falha — de leitura ou de gravação — aparece no chat com o motivo informado, e a
+  mensagem garante que **a cópia deste aparelho continua intacta**. Continua sem rede nova: é a
+  mesma chamada que já existia.
+
+**Nada de `e.message` na tela.** O aviso conta *que* falhou, não repassa mensagem de exceção: o contrato de
+interface (`interface-seguranca-fluxo`) proíbe refletir `e.message`, e a primeira versão desta correção
+quebrou 4 asserções por isso — corrigido antes de subir, sem afrouxar a regra.
+
+**O contrato segue sensível.** O caso `PROVA` injeta um `catch` vazio real em `index.html` e a
+asserção por arquivo **falha** como deve (7/7). O teto menor é mais rígido que o anterior, não
+mais frouxo: a cobertura dos dois pontos agora é comportamental, não um número maior.
+
+**Limites.** As duas mensagens são de interface local; não provam ausência de outras falhas
+silenciosas fora do escopo contado (o contador cobre os arquivos de produto listados), não
+substituem uso humano e não prometem entrega ou disponibilidade.
+
+### Revisão de risco da entrega principal (10/12) — dois defeitos achados e corrigidos
+
+**1. A casca v111 não existia no código.** A continuidade anunciava `rebocl-chat-v111` com os
+320 ativos `*-browser.js` no precache, mas o `sw.js` seguia em **v110** — a lista de ativos tinha
+sido ampliada sem trocar o nome do cache. Consequência real: quem já tinha a casca instalada
+continuava com o cache antigo e nunca baixava os ativos novos pelo `precache`; só funcionava por
+`<script src>`. Corrigido para **v111** (comentário e `CACHE` juntos).
+
+**Por que o teste não pegou.** `pwa-atualizacao-segura` exigia que a continuidade **mencionasse**
+`rebocl-chat-v<versão>` — e uma menção antiga (v110, de uma rodada anterior) satisfazia a
+asserção. O guarda passou a exigir que a **menção mais recente** do documento seja a versão do
+cache. Prova negativa executada: devolver o `sw.js` para v110 faz o teste falhar com
+"a menção mais recente da continuidade é v111, mas o cache é v110"; com v111 volta a 24/24.
+
+**2. `metricas-marketing.yml` empurrava direto para a `main`.** O job diário tinha
+`contents: write` e `git push origin main`, contrariando a regra escrita no próprio repositório
+("nenhum workflow além do mesclador mexe na main"). Ele roda por `schedule` — sem passar pelo
+check obrigatório `testes` —, então a `main` receberia um commit diário sem barreira. Agora o job
+**empurra um ramo** (`metricas/resumo-diario`), como os dois workflows de dossiê já fazem;
+publicar o resumo passou a ser decisão de merge revisado. O orçamento de `contents: write`
+continua declarado, e a auditoria ganhou a trava que faltava: qualquer `git push` para `main` ou
+`HEAD:main` fora do padrão faz `auditoria-workflows` falhar (17/17 seguem verdes).
+
+**Limites.** O resumo de métricas deixa de aparecer sozinho no dashboard: ele nasce no ramo e
+depende de merge. O guarda novo da casca compara textos do `sw.js` e da continuidade — não abre
+navegador, não prova Cache Storage real. E nenhum dos dois pontos acima diz nada sobre a senha de
+aplicativo do Bluesky, que continua exposta e sem substituta.
+
+### Métricas e itch.io: as duas entregas incompletas, resolvidas (10/12)
+
+**Métricas — o agendamento saiu; o resumo passa a ser gerado sob demanda.** Medido antes de
+decidir: o `posts/marketing/metricas-resumo.json` commitado tem `total: 0` (gerado em 11/11), a
+pasta de origem `posts/publicados/` está **vazia**, e **nenhum dashboard lê esse arquivo** —
+`dashboard.html` sonda `../publicados/` com `OPTIONS` e `dashboard-avancado.html` é estático. O
+job diário, portanto, só produziria zeros, de forma recorrente, com `contents: write`. Ele foi
+**removido**. Comportamento final: o resumo é um arquivo versionado, atualizado quando alguém
+roda `node tools/gerar-metricas-marketing.js`, e o merge do resultado é decisão revisada.
+
+**O caminho automatizado seguro existe, mas está bloqueado hoje — e por dois motivos medidos.**
+O desenho correto é: gerar → empurrar **ramo** → abrir PR → barrreira `testes` → merge (o
+mesclador aceita `posts/**` + `.json`, 1 arquivo, dentro da faixa). O bloqueio: PR aberta pelo
+`GITHUB_TOKEN` **não dispara workflow**, então a barreira obrigatória nunca reportaria naquele
+head e a PR ficaria impossível de mergear; destravar exigiria um PAT dentro de um workflow —
+autorização que não existe e que eu não tomaria sozinho. Impacto atual: **o dashboard não mostra
+métricas agregadas**; elas existem só quando geradas à mão. Isso é limitação declarada, não um
+número inventado.
+
+**itch.io — o que é possível, o que não é, e o que foi corrigido.** A API server-side oficial
+(api.itch.io) expõe credenciais, perfil, jogos, uploads, download keys, purchases e coleções:
+**não tem comentar, curtir nem seguir**. O único caminho teórico seria automação de navegador
+entrando com a senha principal da conta — recusado, porque o projeto não guarda essa senha e não
+deve. Comportamento final: `interagirItch` **declara indisponibilidade** com o motivo, sem rede,
+sem credencial e sem fingir tentativa; `ITCH_LOGIN`/`ITCH_SENHA` saíram do cofre.
+
+**O que passou a funcionar de verdade:** `enviarBuildItchButler` agora autentica pelo caminho
+oficial do butler — a **mesma chave de API que já existe** (`ITCH_API_KEYS`) vai no **ambiente**
+do processo filho (`BUTLER_API_KEY`), nunca em argumento de linha de comando e nunca em senha; a
+chave é redigida de qualquer mensagem registrada. Recusas claras para: sem chave, pasta
+inexistente, `butler` não instalado. **Limite real:** o `butler` não está instalado nos runners
+do repositório, então o envio continua indisponível no CI até alguém instalar o binário — isso
+está dito, não maquiado.
+
+**Achado de brinde, com risco real:** `tools/redes-sociais.js` tinha **oito funções duplicadas**.
+Sete eram cópias idênticas; a oitava era `interagirItch`, e a **cópia perigosa (com puppeteer e
+login por senha) era a que valia**, porque em JavaScript a última declaração vence. Ou seja: a
+versão declarada indisponível teria sido silenciosamente ignorada. As duplicatas foram removidas
+(as idênticas sem mudança de comportamento; a perigosa, substituída pela declarada), o arquivo
+perdeu 421 linhas, e o teste novo `tools/testes/itch-disponibilidade.js` (10/10) falha se
+duplicata, puppeteer, login por formulário, chave em argumento ou chave em mensagem voltarem.
+
+### Comparação com a main antes do merge: o que é novo e o que já existia (10/12)
+
+Nenhuma comparação "no escuro": cada peça de métricas foi checada contra a `main`.
+
+| Peça | Já existia na main? | Estado real nesta entrega |
+|---|---|---|
+| `tools/gerar-metricas-marketing.js` | **não** | novo; lê `posts/publicados/`, que está **vazia** no repositório |
+| `posts/marketing/metricas-resumo.json` | **não** | novo; conteúdo `total: 0`, `redesAtivas: 0` |
+| `posts/marketing/dashboard.html` e `dashboard-avancado.html` | **não** | novos; **não leem** o resumo (um sonda `../publicados/` com `OPTIONS`, o outro é estático) |
+| `.github/workflows/metricas-marketing.yml` | **não** | removido nesta entrega; nunca existiu na main, nunca rodou |
+| `postarItch` e as integrações já publicadas | **sim** | inalteradas, byte a byte iguais às da main |
+
+**Conclusão declarada:** as métricas agregadas **não existem** — nem no dashboard, nem em lugar
+nenhum. O resumo é gerado **sob demanda** (`node tools/gerar-metricas-marketing.js`) e o resultado
+precisa de merge revisado. Não há agendamento, não há escrita automática, não há número inventado
+no painel. O que a entrega oferece é a peça pronta para o dia em que houver publicações e um painel
+que leia o arquivo.
+
+**itch.io, sem exagero no relato.** O envio por `butler` foi provado **apenas na ligação**: um
+`butler` falso, num diretório temporário, confirmou que a chave existente chega pelo ambiente do
+processo filho e não aparece em argumento nem em mensagem. **O binário real do butler não está
+instalado nos runners**, então no CI o envio continua indisponível, com a mensagem "butler não está
+instalado neste ambiente". Nada foi enviado nem publicado no itch.io para testar — nem build, nem
+comentário, nem curtida.

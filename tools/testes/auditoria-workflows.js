@@ -90,6 +90,11 @@ ok('não há gatilho pull_request_target e o orçamento de escrita é explícito
   // mesclador.yml entra no orçamento por decisão explícita (degrau 3, 05/11): é o ÚNICO
   // workflow autorizado a mexer em main, e só mesclando PR com barreira verde, só em
   // docs/ e posts/, e com reversão automática. Os demais seguem proibidos de tocar main.
+  // metricas-marketing.yml saiu de vez (10/12): o resumo que ele gerava não era lido por
+  // dashboard nenhum, a pasta de origem posts/publicados/ está vazia e o job diário só
+  // conseguiria escrever zeros — com contents: write. Agora o resumo é gerado sob demanda
+  // (`node tools/gerar-metricas-marketing.js`) e, se voltar a ser agendado, tem de entrar
+  // por merge revisado, não por push.
   const escreveConteudo = new Set(['coleta-email.yml', 'dossie-preparo-controlado.yml', 'email.yml', 'evolucao.yml', 'ferramentas.yml', 'mesclador.yml', 'navegador-publico.yml', 'reforco-dossie-controlado.yml', 'teste-email.yml', 'vigia.yml']);
   // mesclador.yml entrou no orçamento de `actions: write` em 06/11, por necessidade medida:
   // merge feito com o GITHUB_TOKEN do robô não gera evento de push, então a barreira não roda
@@ -104,6 +109,11 @@ ok('não há gatilho pull_request_target e o orçamento de escrita é explícito
     const acoes = /^\s*actions:\s*write\s*$/m.test(texto);
     assert.equal(conteudo, escreveConteudo.has(nome), nome + ' divergiu do orçamento de contents: write');
     assert.equal(acoes, escreveAcoes.has(nome), nome + ' divergiu do orçamento de actions: write');
+    // Nenhum workflow empurra direto para a main: quem muda a main é merge barrado por teste
+    // (mesclador ou humano). Antes, metricas-marketing.yml fazia `git push origin main` e o
+    // orçamento de contents: write sozinho não pegava isso — o padrão abaixo pega.
+    assert.doesNotMatch(texto, /git\s+push[^\n]*\b(?:HEAD:main|origin\s+main)\b/,
+      nome + ' não pode empurrar direto para a main');
   }
 });
 

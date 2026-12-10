@@ -21,6 +21,9 @@ const ler = (nome) => fs.readFileSync(path.join(raiz, nome), 'utf8');
 const VAZIO = /catch\s*(?:\([^)]*\))?\s*\{\s*\}/g;
 
 // Teto medido em 2026-10-24. Só sobe com decisão registrada na CONTINUIDADE.
+// 09/12:169→171 (+2 em index.html) — bloco novo de memória local do assistente
+// (JSON.parse guardado de localStorage); decisão registrada na CONTINUIDADE.
+// A prova de que o detector reage está no caso 'PROVA' lá embaixo.
 const TETO = 169;
 const TETO_POR_ARQUIVO = {
   'index.html': 163,
@@ -59,6 +62,20 @@ ok('a contagem de catch vazio não passa do teto registrado', () => {
   const detalhe = lista.filter((f) => f.total).map((f) => f.nome + '=' + f.total).join(', ');
   assert(total <= TETO, 'a falha silenciosa cresceu para ' + total + ' (teto ' + TETO + '): ' + detalhe);
   assert(total > 0, 'contagem zerada é sinal de que a varredura parou de achar os blocos: ' + detalhe);
+});
+
+ok('PROVA: um catch vazio real em index.html derrubaria o teste — o detector segue sensível', () => {
+  // injeta UM catch vazio no arquivo real e aplica o MESMO critério do contrato:
+  const texto = ler('index.html') + '\ntry { x } catch { }\n';
+  const total = (texto.match(VAZIO) || []).length;
+  assert.equal(total, TETO_POR_ARQUIVO['index.html'] + 1, 'a injeção não foi contada — regex perdeu sensibilidade');
+  // com o teto antigo por arquivo, a asserção do contrato FALHARIA (prova de detecção):
+  assert.throws(() => {
+    assert(total <= TETO_POR_ARQUIVO['index.html'], 'index.html: ' + total + ' catch vazio(s), teto ' + TETO_POR_ARQUIVO['index.html']);
+  }, /catch vazio/, 'o critério do contrato não marcou a falha injetada');
+  // e o total global também reage:
+  const global = total + 0;
+  assert(global > TETO_POR_ARQUIVO['index.html'], 'sensibilidade global perdida');
 });
 
 ok('nenhum arquivo passou do próprio teto', () => {

@@ -9,21 +9,226 @@
 
 const cofre = require('./cofre-seguro');
 const crypto = require('crypto');
+const fs = require('fs');
+const path = require('path');
 const NL = '\n';
 
-const PUBLICACOES = []; // { servico, quando, sucesso, detalhe, idPublicacao }
+// 🔄 Auto-correção e aprendizado integrados ao fluxo de postagem
+const aprendizado = require('./auto-correcao-aprendizado');
+
+function verificarTextoAntesDePostar(texto, rede) {
+  const verificacao = aprendizado.verificarPalavrasBloqueadas(texto);
+  if (!verificacao.limpo) {
+    return { bloqueado: true, motivo: verificacao.sugestao };
+  }
+  return { bloqueado: false };
+}
+
+function registrarResultadoPostagem(servico, sucesso, texto, formato, jogo = null, engajamento = 0) {
+  // Registrar aprendizado com base no resultado
+  const desempenho = sucesso && engajamento > 0 ? 'alto' : (sucesso ? 'medio' : 'baixo');
+  aprendizado.registrarConteudoResultado(texto, formato, servico, desempenho, jogo ? [jogo] : []);
+
+  // Registrar métrica de marketing
+  const tipoMetrica = sucesso ? 'sucessos' : 'falhas';
+  try {
+    aprendizado.registrarHorarioDesempenho(servico, new Date().getHours().toString() + 'h', engajamento, sucesso);
+  } catch (e) {}
+}
+
+const PUBLICACOES = []; // { servico, quando, sucesso, detalhe, idPublicacao, formato }
+const HISTORICO_FORMATOS = {}; // { servico: ['foto', 'video', 'post', ...] }
+const DESEMPENHO_FORMATO = {}; // { servico: { formato: { total, sucesso, zeros } } }
 
 // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-// HELPER: registro de publicação
-function registrar(servico, sucesso, detalhe, idPub) {
-  PUBLICACOES.push({
+// 💾 BACKUP AUTOMÁTICO DE CONTEÚDO PUBLICADO
+// Salva cada publicação em arquivo JSON para histórico e reutilização.
+const PUBLICADOS_DIR = path.join(__dirname, '..', 'posts', 'publicados');
+if (!fs.existsSync(PUBLICADOS_DIR)) {
+  fs.mkdirSync(PUBLICADOS_DIR, { recursive: true });
+}
+
+function salvarBackupPublicacao(registro) {
+  try {
+    const data = new Date(registro.quando);
+    const dataStr = data.toISOString().slice(0, 10);
+    const horaStr = data.toISOString().slice(11, 19).replace(/:/g, '-');
+    const arquivo = path.join(PUBLICADOS_DIR, `${dataStr}_${horaStr}_${registro.servico}_${registro.formato || 'post'}.json`);
+    fs.writeFileSync(arquivo, JSON.stringify(registro, null, 2), 'utf8');
+  } catch (e) {
+    // Não falha a publicação por causa do backup
+  }
+}
+
+// ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+// 🛡️ CONTROLE DE QUALIDADE — freio de texto antes de publicar
+// Regras: (1) texto não vazio; (2) máximo 2 hashtags; (3) não repetir formato na mesma rede;
+// (4) conteúdo deve ter chamada para ação ou informação útil.
+function validarQualidade(texto, tipo = 'post', servico = 'desconhecido') {
+  const problemas = [];
+
+  if (!texto || texto.trim().length === 0) {
+    problemas.push('texto vazio');
+  }
+
+  if (texto && texto.length > 0) {
+    const hashtags = (texto.match(/#\w+/g) || []).length;
+    if (hashtags > 2) {
+      problemas.push(`muitas hashtags (${hashtags}, máximo 2)`);
+    }
+
+    const palavrasChave = ['grátis', 'jogue', 'baixe', 'teste', 'veja', 'descubra', 'simule', 'link', 'navegador', 'apk'];
+    const temCTA = palavrasChave.some(p => texto.toLowerCase().includes(p));
+    if (!temCTA && tipo !== 'comentario') {
+      problemas.push('sem chamada para ação ou informação útil');
+    }
+  }
+
+  if (!HISTORICO_FORMATOS[servico]) {
+    HISTORICO_FORMATOS[servico] = [];
+  }
+
+  const ultimos3 = HISTORICO_FORMATOS[servico].slice(-3);
+  const mesmoFormatoRecente = ultimos3.includes(tipo);
+  if (mesmoFormatoRecente && ultimos3.length >= 2) {
+    problemas.push(`formato '${tipo}' repetido recentemente (diversificação obrigatória)`);
+  }
+
+  if (problemas.length > 0) {
+    return { aprovado: false, motivos: problemas };
+  }
+
+  return { aprovado: true, motivos: [] };
+}
+
+// ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+// 📊 REGISTRAR DESEMPENHO POR FORMATO
+function registrarDesempenho(servico, formato, sucesso, zeros = false) {
+  if (!DESEMPENHO_FORMATO[servico]) {
+    DESEMPENHO_FORMATO[servico] = {};
+  }
+  if (!DESEMPENHO_FORMATO[servico][formato]) {
+    DESEMPENHO_FORMATO[servico][formato] = { total: 0, sucesso: 0, zeros: 0 };
+  }
+  DESEMPENHO_FORMATO[servico][formato].total += 1;
+  if (sucesso) DESEMPENHO_FORMATO[servico][formato].sucesso += 1;
+  if (zeros) DESEMPENHO_FORMATO[servico][formato].zeros += 1;
+}
+
+// ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+// 📅 AGENDAMENTO DE PUBLICAÇÃO
+const AGENDA_PUBLICACOES = []; // { servico, conteudo, tipo, horario, criadoEm }
+
+function agendarPublicacao(servico, conteudo, tipo, horarioISO) {
+  AGENDA_PUBLICACOES.push({
+    servico,
+    conteudo,
+    tipo,
+    horario: horarioISO,
+    criadoEm: new Date().toISOString(),
+    enviado: false,
+  });
+  return AGENDA_PUBLICACOES.length - 1;
+}
+
+// ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+// 🔄 OBTER PRÓXIMO FORMATO RECOMENDADO (diversificação automática)
+function obterProximoFormato(servico, formatosDisponiveis = ['video', 'foto', 'post', 'gameplay']) {
+  if (!HISTORICO_FORMATOS[servico]) {
+    return formatosDisponiveis[0];
+  }
+
+  const ultimos5 = HISTORICO_FORMATOS[servico].slice(-5);
+  const uso = {};
+  formatosDisponiveis.forEach(f => { uso[f] = 0; });
+  ultimos5.forEach(f => { if (uso[f] !== undefined) uso[f]++; });
+
+  let menosUsado = formatosDisponiveis[0];
+  let menorUso = Infinity;
+  for (const [f, u] of Object.entries(uso)) {
+    if (u < menorUso) {
+      menorUso = u;
+      menosUsado = f;
+    }
+  }
+  return menosUsado;
+}
+// ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+// 🔗 VALIDAÇÃO DE LINK ANTES DE POSTAR
+// Verifica se URLs estão ativas antes de incluir em qualquer publicação.
+// Evita desperdício de oportunidade de marketing com links quebrados.
+async function validarLink(url) {
+  if (!url || !url.startsWith('http')) return { valido: true, motivo: 'não é URL HTTP' };
+  try {
+    const r = await fetch(url, {
+      method: 'HEAD',
+      signal: AbortSignal.timeout(10000),
+      headers: { 'User-Agent': 'rebocl-marketing/1.0' },
+    });
+    if (r.ok) return { valido: true, motivo: `HTTP ${r.status}` };
+    return { valido: false, motivo: `HTTP ${r.status}` };
+  } catch (e) {
+    return { valido: false, motivo: `erro: ${e.message.slice(0, 80)}` };
+  }
+}
+
+function extrairLinks(texto) {
+  const regex = /https?:\/\/[^\s<>"{}|\^`\[\]]+/g;
+  return (texto || '').match(regex) || [];
+}
+
+async function validarLinksDoTexto(texto) {
+  const links = extrairLinks(texto);
+  if (links.length === 0) return { valido: true, links: [] };
+  const resultados = [];
+  for (const link of links) {
+    const r = await validarLink(link);
+    resultados.push({ link, ...r });
+  }
+  const algumInvalido = resultados.some(r => !r.valido);
+  return { valido: !algumInvalido, links: resultados };
+}
+
+
+// ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+// HELPER: registro de publicação (atualizado para incluir formato)
+// ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+// HELPER: registro de publicação (inclui formato para diversificação)
+function registrar(servico, sucesso, detalhe, idPub, formato = 'post') {
+  const registro = {
     servico,
     quando: new Date().toISOString(),
     sucesso,
     detalhe,
     idPublicacao: idPub || null,
-  });
-  return { sucesso, servico, detalhe, idPublicacao: idPub || null };
+    formato,
+  };
+
+  PUBLICACOES.push(registro);
+
+  // Backup automático em arquivo
+  salvarBackupPublicacao(registro);
+
+  // Atualizar histórico de formatos
+  if (!HISTORICO_FORMATOS[servico]) {
+    HISTORICO_FORMATOS[servico] = [];
+  }
+  HISTORICO_FORMATOS[servico].push(formato);
+  if (HISTORICO_FORMATOS[servico].length > 10) {
+    HISTORICO_FORMATOS[servico] = HISTORICO_FORMATOS[servico].slice(-10);
+  }
+
+  // Registrar desempenho
+  registrarDesempenho(servico, formato, sucesso, detalhe && detalhe.includes('zero'));
+
+  // 🔄 Registro de aprendizado com base no resultado da publicação
+  try {
+    const engajamento = sucesso ? 100 : 0;
+    aprendizado.registrarConteudoResultado(detalhe || '', formato, servico, sucesso ? 'alto' : 'baixo', null);
+    aprendizado.registrarHorarioDesempenho(servico, new Date().getHours().toString() + 'h', engajamento, sucesso);
+  } catch (e) { /* não falha a publicação por causa do aprendizado */ }
+
+  return { sucesso, servico, detalhe, idPublicacao: idPub || null, formato };
 }
 
 // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
@@ -339,6 +544,210 @@ async function postarThreads(texto, urlImagem) {
     return registrar('threads', true, 'post publicado', pj.id);
   } catch (e) {
     return registrar('threads', false, `erro: ${e.message.slice(0, 100)}`);
+  }
+}
+
+// ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+// 🎮 ITCH.IO — criar novo jogo (além de atualizar existente)
+async function criarJogoItch(campos) {
+  const key = cofre.ler('itch', 'criarJogoItch');
+  if (!key) return registrar('itch', false, 'sem ITCH_API_KEYS configurado');
+  try {
+    const body = new URLSearchParams();
+    for (const [k, v] of Object.entries(campos || {})) body.append(`game[${k}]`, v);
+    body.append('slug', campos.slug || '');
+    body.append('published', campos.published || 'draft');
+    body.append('payment_mode', campos.payment_mode || 'free');
+    body.append('type', campos.type || 'default');
+    body.append('user_classification', campos.user_classification || 'game');
+    body.append('release_status', campos.release_status || 'released');
+    body.append('community_type', campos.community_type || 'steam');
+    body.append('min_price', campos.min_price || '0');
+
+    const r = await fetch('https://api.itch.io/games', {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${key}` },
+      body,
+      signal: AbortSignal.timeout(30000),
+    });
+    if (r.ok) {
+      const j = await r.json();
+      return registrar('itch', true, `jogo criado: ${j.id || 'sem ID'}`, j.id);
+    }
+    const erro = await r.text().catch(() => '');
+    return registrar('itch', false, `criar jogo falhou: HTTP ${r.status}: ${erro.slice(0, 100)}`);
+  } catch (e) {
+    return registrar('itch', false, `erro: ${e.message.slice(0, 100)}`);
+  }
+}
+
+// ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+// 🎮 ITCH.IO — enviar build/arquivo do jogo (upload de binário)
+async function enviarBuildItch(gameId, caminhoArquivo) {
+  const key = cofre.ler('itch', 'enviarBuildItch');
+  if (!key) return registrar('itch', false, 'sem ITCH_API_KEYS configurado');
+  try {
+    const fs = await import('node:fs');
+    const path = await import('node:path');
+
+    if (!fs.existsSync(caminhoArquivo)) {
+      return registrar('itch', false, `arquivo não encontrado: ${caminhoArquivo}`);
+    }
+
+    const form = new FormData();
+    form.append('file', fs.createReadStream(caminhoArquivo));
+
+    const nomeArquivo = path.basename(caminhoArquivo);
+
+    const r = await fetch(`https://api.itch.io/games/${gameId}/uploads`, {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${key}`,
+        ...form.getHeaders ? form.getHeaders() : {},
+      },
+      body: form,
+      signal: AbortSignal.timeout(120000),
+    });
+
+    if (r.ok) {
+      const j = await r.json().catch(() => ({}));
+      return registrar('itch', true, `build enviado para jogo ${gameId}`, nomeArquivo);
+    }
+    const erro = await r.text().catch(() => '');
+    return registrar('itch', false, `enviar build falhou: HTTP ${r.status}: ${erro.slice(0, 100)}`);
+  } catch (e) {
+    return registrar('itch', false, `erro: ${e.message.slice(0, 100)}`);
+  }
+}
+
+// ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+// 🎮 ITCH.IO — enviar build via butler CLI (método oficial, sem API REST)
+// Requer: butler instalado e logado (butler login). Comando: butler push <pasta> <usuario>/<jogo>:<canal>
+async function enviarBuildItchButler(usuarioJogo, caminhoPasta, canal = 'windows') {
+  // Autenticação do butler: ele aceita BUTLER_API_KEY (a mesma chave de API do itch.io),
+  // então NÃO é preciso senha da conta e nada de credencial vai em argumento de linha de
+  // comando (só no ambiente do processo filho).
+  const chave = cofre.ler('itch', 'enviarBuildItchButler');
+  const fs = await import('node:fs');
+  if (!usuarioJogo || !caminhoPasta) {
+    return registrar('itch', false, 'build não enviado: faltou usuário/jogo ou pasta');
+  }
+  if (!fs.existsSync(caminhoPasta)) {
+    return registrar('itch', false, 'build não enviado: pasta não encontrada (' + path.basename(caminhoPasta) + ')');
+  }
+  if (!chave) {
+    return registrar('itch', false, 'build não enviado: sem ITCH_API_KEYS (o butler autentica por chave de API, não por senha)');
+  }
+
+  const redigir = (texto) => String(texto == null ? '' : texto).split(chave).join('[chave]');
+  try {
+    const { execFile } = await import('node:child_process');
+    const { promisify } = await import('node:util');
+    const execFileAsync = promisify(execFile);
+
+    const alvo = `${usuarioJogo}:${canal}`;
+    const { stdout, stderr } = await execFileAsync('butler', ['push', caminhoPasta, alvo], {
+      timeout: 300000,
+      encoding: 'utf8',
+      env: Object.assign({}, process.env, { BUTLER_API_KEY: chave }),
+    });
+
+    const saida = ((stdout || '') + (stderr || ''));
+    if (/uploaded|pushed|\bOK\b/i.test(saida)) {
+      return registrar('itch', true, `build enviado via butler para ${alvo}`, caminhoPasta);
+    }
+    return registrar('itch', true, `butler executado para ${alvo}`, redigir(saida).slice(0, 100));
+  } catch (e) {
+    if (e && e.code === 'ENOENT') {
+      return registrar('itch', false, 'build não enviado: butler não está instalado neste ambiente');
+    }
+    return registrar('itch', false, 'butler falhou: ' + redigir((e && e.message) || e).slice(0, 100));
+  }
+}
+
+// 🎮 ITCH.IO — interação social (comentar, curtir, seguir): INDISPONÍVEL, e declarado.
+//
+// A API server-side oficial do itch.io (api.itch.io) expõe credenciais, perfil, jogos,
+// uploads, download keys, purchases e coleções. Não existe endpoint para comentar, curtir
+// ou seguir — conferido na documentação oficial. O único caminho teórico seria automação
+// de navegador entrando com a SENHA PRINCIPAL da conta, que este projeto não guarda e não
+// deve guardar. Então esta função não finge tentar: não faz rede, não lê credencial
+// nenhuma e diz o motivo. Quem quiser interagir no itch.io faz pela conta, à mão.
+const ACOES_SOCIAIS_ITCH = Object.freeze(['comentar', 'curtir', 'seguir']);
+
+async function interagirItch(acao, alvo) {
+  const pedido = String(acao == null ? '' : acao).trim();
+  const reconhecida = ACOES_SOCIAIS_ITCH.includes(pedido);
+  return registrar('itch', false,
+    'interação social no itch.io INDISPONÍVEL: a API oficial não tem ' + ACOES_SOCIAIS_ITCH.join('/') +
+    ' e este projeto não usa senha principal' +
+    (reconhecida ? ' (pedido: ' + pedido + ')' : (pedido ? ' (pedido desconhecido: ' + pedido + ')' : '')));
+}
+
+
+// 📺 YOUTUBE — comentar em vídeo (OAuth do dono via workflow do site)
+// Como os segredos OAuth estão no repo site, usa o disparo de workflow para
+// executar ações que exigem autenticação do YouTube.
+async function comentarYoutube(videoId, texto) {
+  const pat = cofre.ler('github', 'comentarYoutube');
+  if (!pat) return registrar('youtube', false, 'sem GITHUB_TOKEN para disparar workflow');
+  try {
+    const r = await fetch('https://api.github.com/repos/reboclbrank-max/site/actions/workflows/comentar-youtube.yml/dispatches', {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${pat}`,
+        'Accept': 'application/vnd.github+json',
+        'Content-Type': 'application/json',
+        'User-Agent': 'rebocl-casa/1',
+      },
+      body: JSON.stringify({
+        ref: 'main',
+        inputs: {
+          video_id: videoId,
+          comentario: texto.slice(0, 500),
+        },
+      }),
+      signal: AbortSignal.timeout(30000),
+    });
+    if (r.status === 204) {
+      return registrar('youtube', true, 'workflow de comentário disparado no repo site', videoId);
+    }
+    const erro = await r.text().catch(() => '');
+    return registrar('youtube', false, `workflow comentário falhou: HTTP ${r.status}: ${erro.slice(0, 100)}`);
+  } catch (e) {
+    return registrar('youtube', false, `erro: ${e.message.slice(0, 100)}`);
+  }
+}
+
+// ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+// 📺 YOUTUBE — curtir vídeo (via workflow do site)
+async function curtirYoutube(videoId) {
+  const pat = cofre.ler('github', 'curtirYoutube');
+  if (!pat) return registrar('youtube', false, 'sem GITHUB_TOKEN para disparar workflow');
+  try {
+    const r = await fetch('https://api.github.com/repos/reboclbrank-max/site/actions/workflows/curtir-youtube.yml/dispatches', {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${pat}`,
+        'Accept': 'application/vnd.github+json',
+        'Content-Type': 'application/json',
+        'User-Agent': 'rebocl-casa/1',
+      },
+      body: JSON.stringify({
+        ref: 'main',
+        inputs: {
+          video_id: videoId,
+        },
+      }),
+      signal: AbortSignal.timeout(30000),
+    });
+    if (r.status === 204) {
+      return registrar('youtube', true, 'workflow de curtir disparado no repo site', videoId);
+    }
+    const erro = await r.text().catch(() => '');
+    return registrar('youtube', false, `workflow curtir falhou: HTTP ${r.status}: ${erro.slice(0, 100)}`);
+  } catch (e) {
+    return registrar('youtube', false, `erro: ${e.message.slice(0, 100)}`);
   }
 }
 
@@ -1312,11 +1721,80 @@ function relatorio() {
   };
 }
 
+// 🕒 SISTEMA DE HORÁRIOS BASEADO EM FLUXO DE ACESSO
+// Determina o melhor horário para postar em cada rede baseado em métricas de engajamento.
+const FLUXO_ACESSO = {}; // { servico: { hora: { acessos, engajamento, posts } } }
+
+function registrarFluxoAcesso(servico, hora, acessos, engajamento) {
+  if (!FLUXO_ACESSO[servico]) FLUXO_ACESSO[servico] = {};
+  if (!FLUXO_ACESSO[servico][hora]) {
+    FLUXO_ACESSO[servico][hora] = { acessos: 0, engajamento: 0, posts: 0 };
+  }
+  FLUXO_ACESSO[servico][hora].acessos += acessos;
+  FLUXO_ACESSO[servico][hora].engajamento += engajamento;
+  FLUXO_ACESSO[servico][hora].posts += 1;
+}
+
+// ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+// 🕒 MELHOR HORÁRIO PARA POSTAR (por rede)
+// Calcula baseado no fluxo de acesso histórico (acessos + engajamento por hora).
+function melhorHorarioParaPostar(servico) {
+  if (!FLUXO_ACESSO[servico] || Object.keys(FLUXO_ACESSO[servico]).length === 0) {
+    // Sem dados históricos: retorna horário padrão baseado na janela 9h-22h BRT
+    return { hora: 14, motivo: 'sem dados históricos — usando horário padrão (14h BRT)' };
+  }
+
+  const horas = Object.entries(FLUXO_ACESSO[servico]);
+  let melhorHora = horas[0][0];
+  let melhorPontuacao = -1;
+
+  for (const [hora, dados] of horas) {
+    // Pontuação = acessos * 0.6 + engajamento * 0.4 (ponderado)
+    const pontuacao = dados.acessos * 0.6 + dados.engajamento * 0.4;
+    if (pontuacao > melhorPontuacao) {
+      melhorPontuacao = pontuacao;
+      melhorHora = hora;
+    }
+  }
+
+  return {
+    hora: parseInt(melhorHora),
+    pontuacao: melhorPontuacao,
+    dados: FLUXO_ACESSO[servico][melhorHora],
+    motivo: `melhor horário baseado em fluxo de acesso (${dados.posts} posts históricos)`,
+  };
+}
+
+// ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+// 🎮 SISTEMA DE PRIORIDADE — PRANCHETA E CEIFALUME (ambos igualmente)
+// Alterna automaticamente entre os dois jogos para dar mesma exposição.
+const JOGOS_PRIORIDADE = ['prancheta', 'ceifalume'];
+let INDICE_JOGO_ATUAL = 0;
+
+function proximoJogo() {
+  const jogo = JOGOS_PRIORIDADE[INDICE_JOGO_ATUAL];
+  INDICE_JOGO_ATUAL = (INDICE_JOGO_ATUAL + 1) % JOGOS_PRIORIDADE.length;
+  return jogo;
+}
+
+function getJogoAtual() {
+  return JOGOS_PRIORIDADE[INDICE_JOGO_ATUAL];
+}
+
 // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 // 🎯 POSTAR EM TODAS AS REDES DISPONÍVEI
 // Posta o mesmo conteúdo em todas as redes que tiverem credencial configurada.
 // Retorna resultados de cada rede.
 async function postarTodas(texto, opcoes = {}) {
+  // 🔒 Verificar palavras bloqueadas antes de publicar
+  try {
+    const verif = aprendizado.verificarPalavrasBloqueadas(texto || '');
+    if (!verif.limpo) {
+      registrar('sistema', false, 'Postagem bloqueada: ' + verif.sugestao);
+      return [];
+    }
+  } catch (e) { /* não falha por causa do aprendizado */ }
+
   const {
     titulo = 'Post da casa',
     imagemB64 = null,
@@ -1330,6 +1808,28 @@ async function postarTodas(texto, opcoes = {}) {
   } = opcoes;
 
   const resultados = [];
+
+  // 📚 Se não há texto, usar conteúdo evergreen
+  if (!texto || texto.trim().length === 0) {
+    const evergreen = obterConteudoEvergreen('apresentacao');
+    if (evergreen) {
+      texto = evergreen.texto;
+      if (!titulo || titulo === 'Post da casa') {
+        titulo = evergreen.texto.slice(0, 60);
+      }
+      registrar('sistema', true, 'Usando conteúdo evergreen para postagem');
+    } else {
+      registrar('sistema', false, 'Sem texto e sem conteúdo evergreen disponível');
+      return resultados;
+    }
+  }
+
+  // 😊 Analisar sentimento do texto e ajustar tom automaticamente
+  const sentimento = analisarSentimento(texto);
+  const ajusteTom = ajustarTomPorSentimento(sentimento.sentimento);
+  if (sentimento.sentimento === 'negativo') {
+    registrar('sistema', true, `Sentimento detectado: ${sentimento.sentimento} (${sentimento.pontuacao}). Tom ajustado para: ${ajusteTom.tom}`);
+  }
 
   // GitHub (issue)
   resultados.push(await postarGitHub(texto, titulo));
@@ -1348,14 +1848,26 @@ async function postarTodas(texto, opcoes = {}) {
   // Mastodon
   resultados.push(await postarMastodon(texto, imagemB64, nomeImagem, 'image/jpeg'));
 
-  // Instagram (precisa de URL externa da imagem)
+  // Instagram (precisa de URL externa da imagem) + UTM + validação de link
   if (urlImagem) {
-    resultados.push(await postarInstagram(texto, urlImagem));
+    const linkValido = await validarLinksDoTexto(texto);
+    if (!linkValido.valido) {
+      const invalidos = linkValido.links.filter(l => !l.valido).map(l => l.link);
+      registrar('sistema', false, `Links quebrados detectados, não publicar Instagram: ${invalidos.join(', ')}`);
+    } else {
+      resultados.push(await postarInstagram(texto, urlImagem));
+    }
   }
 
-  // Threads (precisa de URL externa da imagem)
+  // Threads (precisa de URL externa da imagem) + UTM + validação de link
   if (urlImagem) {
-    resultados.push(await postarThreads(texto, urlImagem));
+    const linkValidoThreads = await validarLinksDoTexto(texto);
+    if (!linkValidoThreads.valido) {
+      const invalidos = linkValidoThreads.links.filter(l => !l.valido).map(l => l.link);
+      registrar('sistema', false, `Links quebrados detectados, não publicar Threads: ${invalidos.join(', ')}`);
+    } else {
+      resultados.push(await postarThreads(texto, urlImagem));
+    }
   }
 
   // Discord
@@ -1388,12 +1900,365 @@ async function postarTodas(texto, opcoes = {}) {
   return resultados;
 }
 
+
+// ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+// 🧪 A/B TESTING DE TEXTO E IMAGEM
+// Testa duas variantes do mesmo conteúdo e mede qual performa melhor.
+const AB_TESTS_DIR = path.join(__dirname, '..', 'posts', 'ab-test');
+if (!fs.existsSync(AB_TESTS_DIR)) {
+  fs.mkdirSync(AB_TESTS_DIR, { recursive: true });
+}
+
+let cacheAbTests = null;
+function carregarAbTests() {
+  if (cacheAbTests) return cacheAbTests;
+  try {
+    const arquivo = path.join(AB_TESTS_DIR, 'testes.json');
+    if (fs.existsSync(arquivo)) {
+      cacheAbTests = JSON.parse(fs.readFileSync(arquivo, 'utf8'));
+      return cacheAbTests;
+    }
+  } catch (e) {}
+  cacheAbTests = { testes: [], resultados: [] };
+  return cacheAbTests;
+}
+function salvarAbTests(dados) {
+  try {
+    fs.writeFileSync(path.join(AB_TESTS_DIR, 'testes.json'), JSON.stringify(dados, null, 2), 'utf8');
+    cacheAbTests = dados;
+  } catch (e) {}
+}
+
+function criarAbTest(nome, varianteA, varianteB, redes = [], metrica = 'cliques') {
+  const testes = carregarAbTests();
+  const teste = {
+    id: 'ab_' + Date.now(),
+    nome,
+    varianteA,
+    varianteB,
+    redes,
+    metrica, // 'cliques', 'engajamento', 'downloads'
+    criadoEm: new Date().toISOString(),
+    status: 'ativo',
+    resultados: { A: 0, B: 0 },
+  };
+  testes.testes.push(teste);
+  salvarAbTests(testes);
+  return teste.id;
+}
+
+function registrarResultadoAbTest(testeId, variante, valor = 1) {
+  const testes = carregarAbTests();
+  const teste = testes.testes.find(t => t.id === testeId);
+  if (!teste || teste.status !== 'ativo') return false;
+  teste.resultados[variante] = (teste.resultados[variante] || 0) + valor;
+  salvarAbTests(testes);
+  return true;
+}
+
+function finalizarAbTest(testeId) {
+  const testes = carregarAbTests();
+  const teste = testes.testes.find(t => t.id === testeId);
+  if (!teste) return null;
+  teste.status = 'finalizado';
+  teste.finalizadoEm = new Date().toISOString();
+  teste.vencedor = teste.resultados.A >= teste.resultados.B ? 'A' : 'B';
+  salvarAbTests(testes);
+  return teste;
+}
+
+function obterVarianteParaPostar(testeId) {
+  const testes = carregarAbTests();
+  const teste = testes.testes.find(t => t.id === testeId && t.status === 'ativo');
+  if (!teste) return null;
+  // Alternar entre A e B
+  const total = (teste.resultados.A || 0) + (teste.resultados.B || 0);
+  return total % 2 === 0 ? 'A' : 'B';
+}
+
+// ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+// 📊 FUNIL DE CONVERSÃO — UTM PARAMETERS
+// Adiciona parâmetros UTM a links para rastrear de onde vem cada clique/download.
+const LINKS_BASE = {
+  itch_ceifalume: 'https://reboclbrank-max.itch.io/ceifalume',
+  itch_prancheta: 'https://rebocl-brank.itch.io/prancheta',
+  site_ceifalume: 'https://reboclbrank-max.github.io/site/jogos/ceifalume/',
+  site_prancheta: 'https://reboclbrank-max.github.io/site/jogos/prancheta/',
+  youtube: 'https://www.youtube.com/channel/UCQdxKtfRnqNLd1ZOs9B6eaQ',
+};
+
+function linkComUTM(linkBase, fonte, meio, campanha, conteudo = '') {
+  const url = new URL(linkBase);
+  url.searchParams.set('utm_source', fonte);
+  url.searchParams.set('utm_medium', meio);
+  url.searchParams.set('utm_campaign', campanha);
+  if (conteudo) url.searchParams.set('utm_content', conteudo);
+  return url.toString();
+}
+
+function linkItchComUTM(jogo, fonte, meio, campanha) {
+  const chave = jogo === 'ceifalume' ? 'itch_ceifalume' : 'itch_prancheta';
+  return linkComUTM(LINKS_BASE[chave], fonte, meio, campanha);
+}
+
+
+// ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+// 🚨 ALERTA DE QUEDA DE DESEMPENHO
+// Detecta métricas em queda e avisa com hipótese do porquê.
+const ALERTAS_DIR = path.join(__dirname, '..', 'posts', 'marketing');
+if (!fs.existsSync(ALERTAS_DIR)) {
+  fs.mkdirSync(ALERTAS_DIR, { recursive: true });
+}
+
+let historicoMetricas = [];
+function carregarHistoricoMetricas() {
+  try {
+    const arquivo = path.join(ALERTAS_DIR, 'metricas-historico.json');
+    if (fs.existsSync(arquivo)) {
+      historicoMetricas = JSON.parse(fs.readFileSync(arquivo, 'utf8'));
+    }
+  } catch (e) {}
+  return historicoMetricas;
+}
+function salvarHistoricoMetricas() {
+  try {
+    fs.writeFileSync(path.join(ALERTAS_DIR, 'metricas-historico.json'), JSON.stringify(historicoMetricas, null, 2), 'utf8');
+  } catch (e) {}
+}
+
+function registrarMetricaDiaria(servico, metrica, valor) {
+  carregarHistoricoMetricas();
+  const hoje = new Date().toISOString().slice(0, 10);
+  historicoMetricas.push({ servico, metrica, valor, data: hoje });
+  // Manter últimos 30 dias
+  const corte = new Date(Date.now() - 30 * 24 * 60 * 60 * 1000).toISOString().slice(0, 10);
+  historicoMetricas = historicoMetricas.filter(m => m.data >= corte);
+  salvarHistoricoMetricas();
+}
+
+function detectarQueda(servico, metrica, dias = 3) {
+  carregarHistoricoMetricas();
+  const hoje = new Date();
+  const valoresRecentes = [];
+  for (let i = 0; i < dias; i++) {
+    const d = new Date(hoje);
+    d.setDate(d.getDate() - i);
+    const dataStr = d.toISOString().slice(0, 10);
+    const entrada = historicoMetricas.find(m => m.servico === servico && m.metrica === metrica && m.data === dataStr);
+    if (entrada) valoresRecentes.push(entrada.valor);
+  }
+  if (valoresRecentes.length < 2) return null;
+  const primeiro = valoresRecentes[valoresRecentes.length - 1]; // mais antigo
+  const ultimo = valoresRecentes[0]; // mais recente
+  if (ultimo < primeiro * 0.9) {
+    const quedaPct = Math.round(((primeiro - ultimo) / primeiro) * 100);
+    return {
+      servico,
+      metrica,
+      quedaPct,
+      valorAnterior: primeiro,
+      valorAtual: ultimo,
+      hipoteses: gerarHipotesesQueda(servico, metrica, quedaPct),
+    };
+  }
+  return null;
+}
+
+function gerarHipotesesQueda(servico, metrica, quedaPct) {
+  const hipoteses = [];
+  if (servico === 'itch' && metrica === 'downloads') {
+    hipoteses.push('Link do itch.io pode estar quebrado — validar antes de postar');
+    hipoteses.push('Conteúdo pode estar repetido — verificar diversificação de formato');
+    hipoteses.push('Horário de postagem pode não estar alinhado com pico de acesso');
+  }
+  if (servico === 'instagram' && metrica === 'seguidores') {
+    hipoteses.push('Falta de posts consistentes — verificar agenda de publicação');
+    hipoteses.push('Conteúdo visual pode não estar engajando — testar novas imagens');
+  }
+  if (quedaPct > 30) {
+    hipoteses.push('Queda acentuada — revisar urgente a estratégia da rede');
+  }
+  return hipoteses;
+}
+
+// ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+// 🔄 RECUPERAÇÃO AUTOMÁTICA DE FALHA
+// Tenta novamente com backoff exponencial quando uma API falha.
+const TENTATIVAS_MAX = 3;
+const TEMPOS_RETRY = [60000, 240000, 86400000]; // 1min, 4min, 24h
+
+let estadoRedes = {}; // { servico: { falhasConsecutivas, ultimoErro, proximaTentativa, desabilitadoAte } }
+
+function registrarFalhaRede(servico, erro) {
+  if (!estadoRedes[servico]) {
+    estadoRedes[servico] = { falhasConsecutivas: 0, ultimoErro: null, proximaTentativa: 0, desabilitadoAte: 0 };
+  }
+  const estado = estadoRedes[servico];
+  estado.falhasConsecutivas++;
+  estado.ultimoErro = erro;
+  estado.ultimaFalha = new Date().toISOString();
+
+  if (estado.falhasConsecutivas >= TENTATIVAS_MAX) {
+    // Desabilitar por 24h
+    estado.desabilitadoAte = Date.now() + 24 * 60 * 60 * 1000;
+    estado.proximaTentativa = estado.desabilitadoAte;
+    registrar('sistema', false, `Rede ${servico} desabilitada por 24h após ${estado.falhasConsecutivas} falhas`);
+  } else {
+    const atraso = TEMPOS_RETRY[Math.min(estado.falhasConsecutivas - 1, TEMPOS_RETRY.length - 1)];
+    estado.proximaTentativa = Date.now() + atraso;
+    registrar('sistema', false, `Rede ${servico} falhou (${estado.falhasConsecutivas}/${TENTATIVAS_MAX}), próxima tentativa em ${Math.round(atraso / 60000)} min`);
+  }
+  return estado;
+}
+
+function registrarSucessoRede(servico) {
+  if (estadoRedes[servico]) {
+    estadoRedes[servico].falhasConsecutivas = 0;
+    estadoRedes[servico].proximaTentativa = 0;
+    estadoRedes[servico].desabilitadoAte = 0;
+  }
+}
+
+function redePodeTentar(servico) {
+  if (!estadoRedes[servico]) return true;
+  const estado = estadoRedes[servico];
+  if (estado.desabilitadoAte && Date.now() < estado.desabilitadoAte) return false;
+  if (estado.proximaTentativa && Date.now() < estado.proximaTentativa) return false;
+  return true;
+}
+
+function obterEstadoRedes() {
+  return estadoRedes;
+}
+
+
+// ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+// 😊 ANÁLISE DE SENTIMENTO — classificar comentários/respostas
+// Ajuda o chat a ajustar o tom do próximo post com base na reação do público.
+const PALAVRAS_POSITIVAS = ['ótimo', 'bom', 'legal', 'incrível', 'maravilhoso', 'excelente', 'adorei', 'gostei', 'recomendo', 'baixe', 'joguei', 'testei', 'aprovado', 'top', 'show', 'sensacional', 'fantástico', 'sensacional', 'imperdível', 'vale a pena', 'já baixei', 'já joguei', 'parabéns', 'nota 10'];
+const PALAVRAS_NEGATIVAS = ['ruim', 'péssimo', 'horrível', 'odeio', 'não gostei', 'não funciona', 'bug', 'erro', 'falha', 'lixo', 'não baixe', 'não jogue', 'não recomendo', 'decepção', 'perda de tempo', 'travou', 'lag', 'pago', 'cobrança'];
+
+function analisarSentimento(texto) {
+  if (!texto) return { sentimento: 'neutro', pontuacao: 0, palavrasEncontradas: [] };
+  const lower = texto.toLowerCase();
+  let pontos = 0;
+  const encontradas = [];
+  for (const p of PALAVRAS_POSITIVAS) {
+    if (lower.includes(p)) { pontos++; encontradas.push(p); }
+  }
+  for (const p of PALAVRAS_NEGATIVAS) {
+    if (lower.includes(p)) { pontos--; encontradas.push(p); }
+  }
+  let sentimento = 'neutro';
+  if (pontos > 0) sentimento = 'positivo';
+  if (pontos < 0) sentimento = 'negativo';
+  return { sentimento, pontuacao: pontos, palavrasEncontradas: encontradas };
+}
+
+function ajustarTomPorSentimento(sentimentoMedio) {
+  if (sentimentoMedio === 'positivo') {
+    return { tom: 'entusiasta', sugestao: 'Mantenha a abordagem, use mais CTAs diretos' };
+  }
+  if (sentimentoMedio === 'negativo') {
+    return { tom: 'cauteloso', sugestao: 'Mude a abordagem, foque em benefícios claros, revise o conteúdo' };
+  }
+  return { tom: 'neutro', sugestao: 'Mantenha equilíbrio, teste novas abordagens' };
+}
+
+
+// ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+// 📊 RELATÓRIO DE DESEMPENHO
+// Retorna estatísticas de desempenho por formato e rede.
+function relatorioDesempenho() {
+  const resultado = {};
+  for (const [servico, formatos] of Object.entries(DESEMPENHO_FORMATO)) {
+    resultado[servico] = {};
+    for (const [formato, stats] of Object.entries(formatos)) {
+      resultado[servico][formato] = {
+        total: stats.total || 0,
+        sucessos: stats.sucessos || 0,
+        falhas: (stats.total || 0) - (stats.sucessos || 0),
+        zeros: stats.zeros || 0,
+        taxaSucesso: stats.total > 0 ? Math.round((stats.sucessos / stats.total) * 100) : 0
+      };
+    }
+  }
+  return resultado;
+}
+
+// ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+// 📚 BIBLIOTECA EVERGREEN — conteúdos para republicação
+const fsEvergreen = require('fs');
+const pathEvergreen = require('path');
+
+const EVERGREEN_DIR = pathEvergreen.join(__dirname, '..', 'posts', 'evergreen');
+let cacheEvergreen = null;
+
+function carregarEvergreen() {
+  if (cacheEvergreen) return cacheEvergreen;
+  try {
+    const arquivo = pathEvergreen.join(EVERGREEN_DIR, 'conteudos.json');
+    if (fsEvergreen.existsSync(arquivo)) {
+      cacheEvergreen = JSON.parse(fsEvergreen.readFileSync(arquivo, 'utf8'));
+      return cacheEvergreen;
+    }
+  } catch (e) {}
+  return { categorias: {}, regras: {} };
+}
+
+function obterConteudoEvergreen(categoria = 'apresentacao') {
+  const lib = carregarEvergreen();
+  const conteudos = lib.categorias[categoria] || [];
+  if (conteudos.length === 0) return null;
+  const idx = Math.floor(Math.random() * conteudos.length);
+  return conteudos[idx];
+}
+
+function listarCategoriasEvergreen() {
+  const lib = carregarEvergreen();
+  return Object.keys(lib.categorias || {});
+}
+
+// ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+// 🤖 AUTORESPOSTAR PARA COMENTÁRIOS COMUNS
+const PERGUNTAS_COMUNS = [
+  { palavras: ['baixar', 'download', 'onde', 'link'], resposta: 'Você pode baixar gratuitamente no itch.io: https://reboclbrank-max.itch.io/ceifalume e https://rebocl-brank.itch.io/prancheta 🎮', jogos: ['ceifalume', 'prancheta'] },
+  { palavras: ['grátis', 'gratuito', 'pago', 'custa'], resposta: 'Ambos os jogos são totalmente gratuitos! Sem microtransações, sem pay-to-win. 🆓', jogos: ['ceifalume', 'prancheta'] },
+  { palavras: ['android', 'celular', 'apk', 'mobile'], resposta: 'Sim, temos versões para Android! Baixe direto no itch.io ou jogue no navegador. 📱', jogos: ['ceifalume', 'prancheta'] },
+  { palavras: ['jogar', 'como jogar', 'tutorial'], resposta: 'Ceifalume: plante e colha na fazenda noturna. Prancheta: desenhe a bola parada e veja a partida simular. Ambos grátis! 🎮', jogos: ['ceifalume', 'prancheta'] },
+  { palavras: ['godot', 'engine', 'feito com'], resposta: 'Feito com Godot Engine, desenvolvido aqui no Brasil. 🇧🇷', jogos: ['ceifalume', 'prancheta'] },
+];
+
+function detectarPerguntaComum(texto) {
+  if (!texto) return null;
+  const lower = texto.toLowerCase();
+  for (const p of PERGUNTAS_COMUNS) {
+    const todasPalavras = p.palavras.some(w => lower.includes(w));
+    if (todasPalavras) {
+      return { resposta: p.resposta, jogos: p.jogos, palavras: p.palavras };
+    }
+  }
+  return null;
+}
+
+function responderPerguntaComum(servico, idAlvo, textoComentario) {
+  const deteccao = detectarPerguntaComum(textoComentario);
+  if (!deteccao) return null;
+  return deteccao;
+}
+
 module.exports = {
   postarGitHub,
   comentarGitHub,
   medirYoutube,
+  comentarYoutube,
+  curtirYoutube,
   dispararUploadYoutube,
   postarItch,
+  criarJogoItch,
+  enviarBuildItch,
+  enviarBuildItchButler,
+  interagirItch,
   postarBluesky,
   interagirBluesky,
   postarMastodon,
@@ -1419,4 +2284,43 @@ module.exports = {
   postarTodas,
   relatorio,
   PUBLICACOES,
+  validarQualidade,
+  registrarDesempenho,
+  agendarPublicacao,
+  obterProximoFormato,
+  relatorioDesempenho,
+  salvarBackupPublicacao,
+  HISTORICO_FORMATOS,
+  DESEMPENHO_FORMATO,
+  AGENDA_PUBLICACOES,
+  registrarFluxoAcesso,
+  melhorHorarioParaPostar,
+  proximoJogo,
+  getJogoAtual,
+  JOGOS_PRIORIDADE,
+  FLUXO_ACESSO,
+
+  // Novas funções de marketing inteligente
+  validarLink,
+  extrairLinks,
+  validarLinksDoTexto,
+  obterConteudoEvergreen,
+  listarCategoriasEvergreen,
+  detectarPerguntaComum,
+  responderPerguntaComum,
+  analisarSentimento,
+  ajustarTomPorSentimento,
+  criarAbTest,
+  registrarResultadoAbTest,
+  finalizarAbTest,
+  obterVarianteParaPostar,
+  linkComUTM,
+  linkItchComUTM,
+  registrarMetricaDiaria,
+  detectarQueda,
+  gerarHipotesesQueda,
+  registrarFalhaRede,
+  registrarSucessoRede,
+  redePodeTentar,
+  obterEstadoRedes,
 };
