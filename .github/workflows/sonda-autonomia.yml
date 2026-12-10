@@ -1,0 +1,33 @@
+# 🧪 FIXTURE DE TESTE, não é produção. Existe para a autonomia ser PROVÁVEL a qualquer momento:
+# a primeira tentativa falha de propósito num passo de infraestrutura ("Preparo (infra da sonda)"),
+# e a segunda — a repetição pedida pelo boletim — passa. Assim o ciclo inteiro pode ser observado de
+# ponta a ponta (decisão → pedido → tentativa nova → desfecho conferido), sem tocar em nada real.
+#
+# Regras que este arquivo respeita:
+#   · só roda por `workflow_dispatch` — nunca em agenda, nunca em push, nunca em PR;
+#   · não lê segredo, não publica, não envia mensagem, não altera dado nenhum (o único efeito é
+#     ocupar runner por ~30s);
+#   · está na lista `PERMITIDOS` de `tools/boletim-acoes.js` justamente por isso.
+# Se um dia este arquivo passar a fazer qualquer outra coisa, ELE SAI DA LISTA — a lista é por
+# arquivo, conferida à mão, exatamente para que "seguro repetir" não vire suposição.
+name: Sonda de autonomia (repetição segura)
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  sonda:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      # Uma action pinada, como todo workflow da casa: o preparo abaixo é o único passo próprio.
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+      - name: Preparo (infra da sonda)
+        # Falha na tentativa 1 e passa da 2 em diante: é a condição controlada que prova o ciclo.
+        run: |
+          echo "tentativa: ${{ github.run_attempt }}"
+          if [ "${{ github.run_attempt }}" = "1" ]; then
+            echo "sonda: falha controlada na primeira tentativa (o boletim deve repetir)"
+            exit 1
+          fi
+          echo "sonda: tentativa ${{ github.run_attempt }} verde — repetição resolvida"

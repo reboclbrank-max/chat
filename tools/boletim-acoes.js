@@ -14,6 +14,10 @@
 // `entrar-no-main.sh`: o que entra no relatório do dono não pode ser recortado de stderr.
 'use strict';
 
+// AUDITORIA DE 10/12 (correção): "repetição pedida" NÃO é "corrigido". Este módulo só AUTORIZA a
+// repetição; quem confirma o resultado é o `boletim-de-falhas.js`, olhando a tentativa seguinte, e
+// só chama de resolvido quando ela termina VERDE. Categoria == autorização, nunca desfecho.
+//
 // Passos de infraestrutura: quando o vermelho está AQUI, o código nem chegou a rodar. Repetir a
 // mesma execução é seguro, idempotente e é exatamente o que uma pessoa faria na mão.
 const PASSOS_DE_INFRA = [
@@ -24,7 +28,10 @@ const PASSOS_DE_INFRA = [
   'post run actions/setup-node',
   'complete job',
   'initialize containers',
-  'start container'
+  'start container',
+  // Nome próprio da sonda de autonomia (chat): o único passo dela, de propósito, para a máquina
+  // poder ser provada ponta a ponta sem tocar em nada real. Nenhum workflow de produção usa este nome.
+  'preparo (infra da sonda)'
 ];
 
 // Passos cujo vermelho significa CONTEÚDO do repositório: repetir não conserta nada e só gasta
@@ -44,6 +51,17 @@ const PASSOS_DE_CONTEUDO = [
   'sintaxe'
 ];
 
+// REPETIÇÃO SEGURA (auditoria de 10/12): só entra aqui workflow de VALIDAÇÃO/LEITURA, cujo pior
+// efeito de repetir é gastar runner. Nada que publique, envie mensagem, altere dado externo ou faça
+// ação irreversível entra na lista — nem que falhe no checkout.
+const PERMITIDOS = Object.freeze({
+  site: Object.freeze(['conferir-tudo.yml', 'barreira-offline.yml']),
+  chat: Object.freeze(['testes-rapidos.yml', 'seguranca-chaves.yml', 'sonda-autonomia.yml'])
+});
+
+// O aviso do dono, virado em regra: "uma falha no checkout de um job não prova que outros jobs da
+// mesma execução não tiveram efeitos". Então, além da lista, exige-se que NENHUM passo fora da
+// infraestrutura tenha executado (nem com sucesso) em NENHUM job da execução.
 const CATEGORIAS = Object.freeze([
   'infra-transitoria', // caiu no checkout/setup: repetir é seguro
   'conteudo-vermelho', // suite/contrato reprovou: precisa de correção de verdade
@@ -72,6 +90,66 @@ function primeiroPassoFalho(jobs) {
     }
   }
   return null;
+}
+
+function ehInfra(nome) {
+  const p = normalizar(nome);
+  return PASSOS_DE_INFRA.some((x) => p === x || p.startsWith(x));
+}
+
+function arquivoDoWorkflow(run) {
+  const caminho = String((run && run.path) || '');
+  return caminho.includes('/') ? caminho.split('/').pop() : caminho;
+}
+
+// Quais passos CHEGARAM A EXECUTAR (sucesso ou falha) na execução inteira.
+function passosExecutados(jobs) {
+  const lista = Array.isArray(jobs && jobs.jobs) ? jobs.jobs : (Array.isArray(jobs) ? jobs : []);
+  const saida = [];
+  for (const job of lista) {
+    for (const passo of job && Array.isArray(job.steps) ? job.steps : []) {
+      const c = passo && passo.conclusion;
+      if (c === 'success' || c === 'failure') {
+        saida.push({ passo: String(passo.name || ''), job: String(job.name || ''), conclusao: c });
+      }
+    }
+  }
+  return saida;
+}
+
+// Portão duplo: workflow na lista de repetição segura E nenhum passo de fora da infra executado.
+function podeRepetir(repo, run, jobs) {
+  const arquivo = arquivoDoWorkflow(run);
+  const lista = PERMITIDOS[repo] || [];
+  if (!arquivo || !lista.includes(arquivo)) {
+    return {
+      permitido: false,
+      porque: 'workflow fora da lista de repetição segura' + (arquivo ? ' (' + arquivo + ')' : '') +
+        ': repetir pode publicar, enviar ou alterar dados fora daqui'
+    };
+  }
+  const fora = passosExecutados(jobs).filter((s) => !ehInfra(s.passo));
+  if (fora.length) {
+    return {
+      permitido: false,
+      porque: 'mesmo com falha de infra, ' + fora.length + ' passo(s) já executaram nesta execução (' +
+        'ex.: "' + fora[0].passo + '" no job "' + fora[0].job + '"): repetir poderia duplicar efeito'
+    };
+  }
+  return { permitido: true, porque: 'workflow de validação e nenhum passo além da infraestrutura rodou' };
+}
+
+// Trava de corrida: relê a execução imediatamente antes de agir. Duas rodadas do boletim ao mesmo
+// tempo não podem pedir a mesma repetição duas vezes.
+function deveAgirAgora(run) {
+  const tentativa = Number(run && run.run_attempt) || 1;
+  const conclusao = normalizar(run && run.conclusion);
+  if (!run || run.__erro) return { agir: false, porque: 'não consegui reler a execução antes de agir' };
+  if (tentativa > 1) return { agir: false, porque: 'a execução já está na tentativa ' + tentativa };
+  if (conclusao !== 'failure' && conclusao !== 'timed_out') {
+    return { agir: false, porque: 'a execução não está mais vermelha (conclusão "' + conclusao + '")' };
+  }
+  return { agir: true, porque: 'tentativa 1 e ainda vermelha' };
 }
 
 function decidir(run, jobs) {
@@ -157,10 +235,28 @@ function dossie(repo, run, veredito) {
       ' · tentativa ' + (Number(run && run.run_attempt) || 1),
     '  · categoria: **' + veredito.categoria + '** — ' + veredito.porque,
     veredito.passo ? '  · passo vermelho: `' + veredito.passo + '` (job `' + veredito.job + '`)' : '',
-    veredito.auto ? '  · **ação automática**: ' + veredito.acao : '  · o que fazer: ' + veredito.acao,
+    veredito.auto
+      ? '  · **repetição autorizada** (' + (veredito.liberado || '') + '): ' + veredito.acao
+      : '  · o que fazer: ' + veredito.acao,
+    veredito.freio ? '  · **freio de segurança**: ' + veredito.freio : '',
+    rascunho(repo, run, veredito),
     (run && run.html_url) ? '  · ' + run.html_url : ''
   ];
   return linha.filter(Boolean).join('\n');
+}
+
+// Rascunho de correção: só TEXTO de proposta para conteúdo vermelho. Não cria ramo, não abre PR,
+// não faz merge e não toca em credencial — é a próxima melhoria, com o limite já definido.
+function rascunho(repo, run, veredito) {
+  if (veredito.categoria !== 'conteudo-vermelho' || !veredito.passo) return '';
+  const slug = normalizar(veredito.passo).replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 40) || 'passo';
+  return [
+    '  · **rascunho de correção (proposta, sem merge automático):**',
+    '    1. ramo `corrige-' + slug + '` em `' + repo + '`',
+    '    2. reproduzir: rodar só o passo `' + veredito.passo + '`',
+    '    3. escrever o contrato que falha hoje e passa depois — teste antes do conserto',
+    '    4. PR em **rascunho**, com o run `' + String((run && run.id) || '?') + '` no corpo; merge é humano'
+  ].join('\n');
 }
 
 // Planejamento: transforma a lista de achados em (a) dossiês para o dono e (b) a lista curta do
@@ -172,6 +268,12 @@ function planejarAcoes(achados, teto = TETO_ACOES) {
   const automaticas = [];
   for (const a of Array.isArray(achados) ? achados : []) {
     const veredito = decidir(a.run, a.jobs);
+    // A categoria autoriza; o portão confirma que repetir é seguro AQUI. Sem os dois, não age.
+    if (veredito.auto) {
+      const portao = podeRepetir(a.repo, a.run, a.jobs);
+      if (portao.permitido) veredito.liberado = portao.porque;
+      else { veredito.auto = false; veredito.freio = portao.porque; veredito.acao = 'abrir a execução: repetir não é seguro neste caso'; }
+    }
     dossies.push(dossie(a.repo, a.run, veredito));
     if (veredito.auto && automaticas.length < teto) {
       automaticas.push({
@@ -186,7 +288,14 @@ function planejarAcoes(achados, teto = TETO_ACOES) {
 }
 
 module.exports = {
+  PERMITIDOS,
   TETO_ACOES,
+  podeRepetir,
+  deveAgirAgora,
+  passosExecutados,
+  arquivoDoWorkflow,
+  ehInfra,
+  rascunho,
   planejarAcoes,
   CATEGORIAS,
   PASSOS_DE_INFRA,

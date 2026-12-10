@@ -3,20 +3,29 @@
  * coleta runs com falha, PRs com checagem vermelha/ausente e issues novas,
  * e publica/atualiza UMA issue única no chat. Não imprime tokens.
  *
- * DESDE 10/12/2026 ele também DECIDE: cada run com falha é classificada (infra, conteúdo, estado,
- * cancelada, sem-passo) e a classificação vira ação recomendada. Uma única categoria é corrigida
- * sozinha — falha de INFRAESTRUTURA na primeira tentativa (checkout/setup), onde repetir a mesma
- * execução é seguro e idempotente. O teto é 3 repetições por boletim e a trava é o próprio
- * `run_attempt`: repetida uma vez, a execução passa a ter tentativa 2 e nunca mais é repetida,
- * mesmo que o boletim rode de novo no mesmo dia. O workflow tem `concurrency: boletim-falhas`,
- * então dois boletins nunca decidem ao mesmo tempo.
+ * DESDE 10/12/2026 ele também DECIDE e AGE — com dois limites que vieram da auditoria do dono:
  *
- * Uso: BOLETIM_DRY=1 node tools/boletim-de-falhas.js   (só mostra, não repete nada)
- *      node tools/boletim-de-falhas.js                 (publica/atualiza)
+ *   1. HONESTIDADE DO RESULTADO: "repetição pedida" não é "corrigido". Cada pedido é anotado e o
+ *      desfecho é conferido olhando a tentativa seguinte: só vira `resolvido` quando ela termina
+ *      VERDE; se falhar de novo, o item continua ABERTO com o resultado escrito. Pedido que ainda
+ *      está rodando fica como pendência para a próxima rodada (guardada na própria issue).
+ *
+ *   2. LIMITE DE SEGURANÇA: só workflows de VALIDAÇÃO/LEITURA (`PERMITIDOS`, em `boletim-acoes.js`)
+ *      podem ser repetidos, e só quando NENHUM passo fora da infraestrutura chegou a executar em
+ *      NENHUM job — uma falha no checkout de um job não prova que os outros não fizeram efeito.
+ *      Publicar, enviar mensagem, alterar dado externo ou ação irreversível: nunca.
+ *
+ * Além disso: trava de corrida (relê a execução antes de agir, então duas rodadas simultâneas não
+ * pedem a mesma repetição duas vezes), teto de 3 por rodada, `concurrency: boletim-falhas` no
+ * workflow e `run_attempt > 1` como trava de laço.
+ *
+ * Uso: BOLETIM_DRY=1 node tools/boletim-de-falhas.js   (só mostra, não repete e não publica)
+ *      node tools/boletim-de-falhas.js                 (age dentro dos limites acima)
  */
 'use strict';
 
-const { planejarAcoes } = require('./boletim-acoes');
+const { planejarAcoes, deveAgirAgora } = require('./boletim-acoes');
+const { lerPendencias, comPendencias, avaliarPendencia, pendenciasQueFicam } = require('./boletim-estado');
 
 const OWNER = 'reboclbrank-max';
 const REPOS = ['site', 'base', 'chat', 'agente', 'motor'];
@@ -26,6 +35,10 @@ const ALVO = process.env.BOLETIM_REPO || 'agente';
 const JANELA_H = 24;
 const TOKEN = process.env.GHPAT || process.env.GITHUB_TOKEN || '';
 const DRY = process.env.BOLETIM_DRY === '1';
+// Quanto esperar a tentativa nova terminar, dentro da MESMA rodada. Curto de propósito: se passar,
+// o resultado fica como pendência e a próxima rodada confere — melhor do que gastar runner.
+const ESPERA_MS = Number(process.env.BOLETIM_ESPERA_MS || 90000);
+const PASSO_ESPERA_MS = Number(process.env.BOLETIM_PASSO_ESPERA_MS || 15000);
 
 async function api(caminho) {
   const r = await fetch(`https://api.github.com${caminho}`, {
@@ -43,11 +56,29 @@ function hora(iso) {
   return iso.slice(11, 16) + 'Z';
 }
 
+function agora() {
+  return new Date().toISOString();
+}
+
+const dormir = (ms) => new Promise((r) => setTimeout(r, ms));
+
 async function main() {
   const corte = Date.now() - JANELA_H * 3600 * 1000;
+
+  // ── 0. o que ficou pendente de rodadas anteriores (estado mora na issue) ────────────────────
+  const listaIssues = await api(`/repos/${OWNER}/${ALVO}/issues?state=open&per_page=100`);
+  const existente = (Array.isArray(listaIssues) ? listaIssues : []).find((i) => i.title.includes(MARCA));
+  const pendenciasAntigas = lerPendencias(existente && existente.body);
+
+  const conferidas = [];
+  for (const p of pendenciasAntigas) {
+    const execucao = await api(`/repos/${OWNER}/${p.repo}/actions/runs/${p.run_id}`);
+    conferidas.push(Object.assign({ pendencia: p }, avaliarPendencia(p, execucao)));
+  }
+
+  // ── 1. o que falhou nas últimas 24h ─────────────────────────────────────────────────────────
   const achados = [];
   const semAcesso = [];
-
   for (const repo of REPOS) {
     const d = await api(`/repos/${OWNER}/${repo}/actions/runs?per_page=50`);
     if (d.__erro) { semAcesso.push(`${repo} (runs=${d.__erro})`); continue; }
@@ -62,6 +93,7 @@ async function main() {
     }
   }
 
+  // ── 2. PRs e issues ─────────────────────────────────────────────────────────────────────────
   const prs = [];
   for (const repo of REPOS) {
     const d = await api(`/repos/${OWNER}/${repo}/pulls?state=open&per_page=30`);
@@ -89,27 +121,101 @@ async function main() {
 
   const { dossies, automaticas } = planejarAcoes(achados);
 
-  // Aqui é a única parte que AGE. Teto e trava vêm do módulo (teto) e do `run_attempt` (trava).
-  const executadas = [];
-  if (!DRY) {
-    for (const a of automaticas) {
-      const r = await fetch(`https://api.github.com/repos/${OWNER}/${a.repo}/actions/runs/${a.run_id}/rerun`, {
-        method: 'POST',
-        headers: { Authorization: `Bearer ${TOKEN}`, Accept: 'application/vnd.github+json', 'User-Agent': 'boletim-de-falhas' },
-      });
-      executadas.push(`- **${a.repo}** · run \`${a.run_id}\` · ${a.passo ? 'passo `' + a.passo + '` · ' : ''}repetição ${r.status === 201 ? 'pedida ✅' : 'recusada (HTTP ' + r.status + ')'}`);
+  // ── 3. agir: só o que passou nos dois portões, nunca duas vezes na mesma execução ───────────
+  const jaPedidas = new Set(pendenciasAntigas.map((p) => `${p.repo}#${p.run_id}`));
+  const pedidos = [];
+  for (const a of automaticas) {
+    const chave = `${a.repo}#${a.run_id}`;
+    if (jaPedidas.has(chave)) {
+      pedidos.push({ a, situacao: 'ja-pedida', detalhe: 'já havia um pedido de repetição em aberto — não repito o pedido' });
+      continue;
+    }
+    if (DRY) {
+      pedidos.push({ a, situacao: 'seca', detalhe: 'modo seco: mostraria o pedido e não faria' });
+      continue;
+    }
+    // Trava de corrida: relê a execução imediatamente antes de agir.
+    const atual = await api(`/repos/${OWNER}/${a.repo}/actions/runs/${a.run_id}`);
+    const veredito = deveAgirAgora(atual);
+    if (!veredito.agir) {
+      pedidos.push({ a, situacao: 'nao-agiu', detalhe: veredito.porque });
+      continue;
+    }
+    const r = await fetch(`https://api.github.com/repos/${OWNER}/${a.repo}/actions/runs/${a.run_id}/rerun`, {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${TOKEN}`, Accept: 'application/vnd.github+json', 'User-Agent': 'boletim-de-falhas' },
+    });
+    pedidos.push({
+      a,
+      situacao: r.status === 201 ? 'pedida' : 'recusada',
+      detalhe: r.status === 201 ? 'pedido aceito pela API' : 'a API recusou (HTTP ' + r.status + ')',
+      pedido_em: agora()
+    });
+  }
+
+  // ── 4. conferir o desfecho, aqui e agora (curto; o que não terminar fica pendente) ─────────
+  const fim = Date.now() + ESPERA_MS;
+  for (const p of pedidos.filter((x) => x.situacao === 'pedida')) {
+    let execucao = null;
+    while (Date.now() < fim) {
+      execucao = await api(`/repos/${OWNER}/${p.a.repo}/actions/runs/${p.a.run_id}`);
+      const v = avaliarPendencia({ repo: p.a.repo, run_id: p.a.run_id, tentativa: 1 }, execucao);
+      if (v.situacao === 'resolvido' || v.situacao === 'falhou-de-novo') { p.desfecho = v; break; }
+      await dormir(PASSO_ESPERA_MS);
+    }
+    if (!p.desfecho) {
+      const v = avaliarPendencia({ repo: p.a.repo, run_id: p.a.run_id, tentativa: 1 }, execucao);
+      p.desfecho = v.situacao === 'desconhecida'
+        ? { situacao: 'desconhecida', porque: 'não deu para reler a execução agora — confiro na próxima rodada' }
+        : { situacao: 'pendente', porque: 'ainda rodando quando esta rodada terminou — confiro na próxima' };
     }
   }
 
-  const agora = new Date().toISOString().slice(0, 16).replace('T', ' ');
+  // ── 5. texto do relatório ───────────────────────────────────────────────────────────────────
+  const linhaPedido = (p) => {
+    const a = p.a;
+    const base = `- **${a.repo}** · run \`${a.run_id}\`${a.passo ? ' · passo `' + a.passo + '`' : ''}`;
+    if (p.situacao === 'pedida') {
+      const d = p.desfecho || {};
+      if (d.situacao === 'resolvido') return `${base} · repetição pedida · **resolvido, verificado**: ${d.porque}`;
+      if (d.situacao === 'falhou-de-novo') return `${base} · repetição pedida · **NÃO resolvido**: ${d.porque}`;
+      return `${base} · repetição pedida · **sem resultado ainda** (${d.porque || 'aguardando'}) — não é correção`;
+    }
+    if (p.situacao === 'recusada') return `${base} · pedido **recusado** pela API (nada foi repetido)`;
+    if (p.situacao === 'ja-pedida') return `${base} · ${p.detalhe}`;
+    if (p.situacao === 'nao-agiu') return `${base} · não repeti: ${p.detalhe}`;
+    return `${base} · ${p.detalhe}`;
+  };
+
+  const linhaConferida = (c) => {
+    const p = c.pendencia;
+    const base = `- **${p.repo}** · run \`${p.run_id}\``;
+    if (c.situacao === 'resolvido') return `${base} · **resolvido, verificado**: ${c.porque}`;
+    if (c.situacao === 'falhou-de-novo') return `${base} · **continua ABERTO**: ${c.porque}`;
+    if (c.situacao === 'desconhecida') return `${base} · resultado **desconhecido** — ${c.porque}`;
+    return `${base} · ainda sem resultado: ${c.porque}`;
+  };
+
+  const executaveis = pedidos.filter((p) => p.situacao === 'pedida');
+  const resolvidos = executaveis.filter((p) => p.desfecho && p.desfecho.situacao === 'resolvido');
+  const naoResolvidos = executaveis.filter((p) => p.desfecho && p.desfecho.situacao === 'falhou-de-novo');
+
   const secao = [
-    `## ${agora}Z (últimas ${JANELA_H}h)`,
+    `## ${new Date().toISOString().slice(0, 16).replace('T', ' ')}Z (últimas ${JANELA_H}h)`,
     '',
     `**Runs com falha (${achados.length}) — o que cada uma pede:**`,
     dossies.length ? dossies.join('\n') : '- nenhuma',
     '',
-    `**Corrigido sozinho nesta rodada (${executadas.length}):**`,
-    executadas.length ? executadas.join('\n') : (automaticas.length ? '- ação planejada, mas em modo seco (BOLETIM_DRY)' : '- nada — nenhuma falha era de infraestrutura na primeira tentativa'),
+    `**Repetições pedidas nesta rodada (${executaveis.length}) — pedir NÃO é corrigir:**`,
+    executaveis.length
+      ? executaveis.map(linhaPedido).join('\n') +
+        `\n- resumo: **${resolvidos.length} resolvido(s) com tentativa nova verde**, ` +
+        `**${naoResolvidos.length} continuam ABERTOS**, ` +
+        `${executaveis.length - resolvidos.length - naoResolvidos.length} sem resultado ainda.`
+      : (pedidos.length ? pedidos.map(linhaPedido).join('\n') : '- nenhuma — nenhuma falha passou nos dois portões (workflow de validação + nenhum efeito executado)'),
+    '',
+    `**Resultado das repetições anteriores (${conferidas.length}):**`,
+    conferidas.length ? conferidas.map(linhaConferida).join('\n') : '- nenhuma pendência de rodada anterior',
     '',
     `**PRs abertos (${prs.length}):**`,
     prs.length ? prs.join('\n') : '- nenhum',
@@ -122,28 +228,37 @@ async function main() {
 
   if (DRY) { console.log(secao); return; }
 
-  const lista = await api(`/repos/${OWNER}/${ALVO}/issues?state=open&per_page=100`);
-  const existente = (Array.isArray(lista) ? lista : []).find((i) => i.title.includes(MARCA));
+  // ── 6. gravar: a seção nova no topo + as pendências que ainda precisam ser conferidas ───────
+  const ficam = pendenciasQueFicam(conferidas).concat(
+    executaveis
+      .filter((p) => p.desfecho && (p.desfecho.situacao === 'pendente' || p.desfecho.situacao === 'desconhecida'))
+      .map((p) => ({ repo: p.a.repo, run_id: p.a.run_id, tentativa: 1, pedido_em: p.pedido_em || agora(), passo: p.a.passo || '' }))
+  );
+
   if (existente) {
-    let corpo = `${secao}\n\n---\n\n${existente.body || ''}`;
+    let corpo = comPendencias(`${secao}\n\n---\n\n${existente.body || ''}`, ficam);
     if (corpo.length > 60000) corpo = corpo.slice(0, 60000) + '\n\n_(histórico truncado)_';
     const r = await fetch(`https://api.github.com/repos/${OWNER}/${ALVO}/issues/${existente.number}`, {
       method: 'PATCH',
       headers: { Authorization: `Bearer ${TOKEN}`, Accept: 'application/vnd.github+json', 'Content-Type': 'application/json', 'User-Agent': 'boletim-de-falhas' },
       body: JSON.stringify({ body: corpo }),
     });
-    console.log(r.ok ? `issue #${existente.number} atualizada` : `falha ao atualizar: ${r.status}`);
+    console.log(r.ok ? `issue #${existente.number} atualizada · ${executaveis.length} pedido(s) · ${resolvidos.length} resolvido(s) verificado(s)` : `falha ao atualizar: ${r.status}`);
     if (!r.ok) process.exitCode = 1;
   } else {
+    const corpo = comPendencias(secao, ficam);
     const r = await fetch(`https://api.github.com/repos/${OWNER}/${ALVO}/issues`, {
       method: 'POST',
       headers: { Authorization: `Bearer ${TOKEN}`, Accept: 'application/vnd.github+json', 'Content-Type': 'application/json', 'User-Agent': 'boletim-de-falhas' },
-      body: JSON.stringify({ title: `${MARCA} — ${agora}Z`, body: secao }),
+      body: JSON.stringify({ title: `${MARCA} — ${new Date().toISOString().slice(0, 16).replace('T', ' ')}Z`, body: corpo }),
     });
     const d = await r.json().catch(() => ({}));
     console.log(r.ok ? `issue #${d.number} criada` : `falha ao criar: ${r.status}`);
     if (!r.ok) process.exitCode = 1;
   }
+  console.log(executaveis.length
+    ? executaveis.map(linhaPedido).join('\n')
+    : 'nenhuma repetição pedida nesta rodada');
 }
 
 main().catch((e) => { console.error('erro:', e.message); process.exit(1); });
