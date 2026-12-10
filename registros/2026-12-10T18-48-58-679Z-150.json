@@ -1,0 +1,23 @@
+{
+  "quando": "2026-12-10T18:48:58.679Z",
+  "origem": "ao-vivo",
+  "pr": 150,
+  "sha": "ed3215fba81a7ac5530b729467d50c43fd34e128",
+  "mesclada": false,
+  "mergeSha": null,
+  "titulo": "Boletim: repetição automática só dentro do workflow (releitura sozinha não garante exclusividade)",
+  "barreira": "success",
+  "arquivos": [
+    "tools/boletim-de-falhas.js",
+    "tools/testes/boletim-estado.js"
+  ],
+  "essenciais": [],
+  "hoje": {
+    "decidiria": "recusar",
+    "motivo": "fora da faixa: tools/boletim-de-falhas.js, tools/testes/boletim-estado.js"
+  },
+  "degrau4": {
+    "decidiria": "mesclar",
+    "motivo": "só arquivos não essenciais (2)"
+  }
+}
