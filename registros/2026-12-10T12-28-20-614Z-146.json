@@ -1,0 +1,25 @@
+{
+  "quando": "2026-12-10T12:28:20.614Z",
+  "origem": "ao-vivo",
+  "pr": 146,
+  "sha": "8fb125c2bd37f9aed22d17a90b60cce9ee6483d8",
+  "mesclada": false,
+  "mergeSha": null,
+  "titulo": "Dashboard de marketing: sai da maquete e mostra dado real (ou diz que não tem)",
+  "barreira": "success",
+  "arquivos": [
+    "CONTINUIDADE.md",
+    "posts/marketing/dashboard.html",
+    "tools/testes/dashboard-marketing.js",
+    "tools/testes/roda-testes.js"
+  ],
+  "essenciais": [],
+  "hoje": {
+    "decidiria": "recusar",
+    "motivo": "fora da faixa: CONTINUIDADE.md, posts/marketing/dashboard.html, tools/testes/dashboard-marketing.js…"
+  },
+  "degrau4": {
+    "decidiria": "mesclar",
+    "motivo": "só arquivos não essenciais (4)"
+  }
+}
