@@ -146,16 +146,18 @@ ok('a sonda de autonomia é fixture: só dispatch, sem segredo, sem entrega — 
 });
 
 // ── 4. corrida entre duas rodadas: a releitura sozinha não basta ────────────────────────────
-ok('a repetição automática só acontece DENTRO do workflow (onde o concurrency serializa)', () => {
+ok('a repetição automática exige identidade do workflow (não basta estar no Actions)', () => {
+  // Ressalva do dono: `GITHUB_ACTIONS` não é trava. A identidade e a trava atômica têm contrato
+  // próprio em `testes/boletim-trava.js`; aqui só se prende a ORDEM dos portões no integrador.
   const fonte = ler('tools/boletim-de-falhas.js');
-  assert.match(fonte, /const EM_ACTIONS = process\.env\.GITHUB_ACTIONS === 'true'/);
-  const iGate = fonte.indexOf("if (!EM_ACTIONS)");
+  assert.match(fonte, /const CONTEXTO = contextoPermitido\(process\.env\)/);
+  const iGate = fonte.indexOf('if (!CONTEXTO.permitido)');
   const iDry = fonte.indexOf('if (DRY) {');
   const iPost = fonte.indexOf('/rerun');
   assert(iGate > 0 && iDry > 0 && iPost > 0);
-  assert(iGate < iPost, 'o portão de contexto tem de vir antes do POST');
-  assert(iGate < iDry, 'o portão de contexto tem de vir antes do modo seco');
-  assert.match(fonte, /fora-do-actions/);
+  assert(iGate < iPost, 'o portão de identidade tem de vir antes do POST');
+  assert(iGate < iDry, 'o portão de identidade tem de vir antes do modo seco');
+  assert.match(fonte, /fora-do-workflow-boletim/);
 });
 
 ok('sem a credencial própria, ele relata e NÃO repete (nada de cair calado no token do workflow)', () => {
