@@ -1,0 +1,25 @@
+{
+  "quando": "2026-12-10T20:38:38.345Z",
+  "origem": "ao-vivo",
+  "pr": 155,
+  "sha": "01a7480c68155816409f0bc13dcee61989f43fcf",
+  "mesclada": false,
+  "mergeSha": null,
+  "titulo": "trava: declara o limite que permanece; pendencia sem desfecho escala para o dono",
+  "barreira": "success",
+  "arquivos": [
+    "tools/boletim-de-falhas.js",
+    "tools/boletim-estado.js",
+    "tools/boletim-trava.js",
+    "tools/testes/boletim-estado.js"
+  ],
+  "essenciais": [],
+  "hoje": {
+    "decidiria": "recusar",
+    "motivo": "fora da faixa: tools/boletim-de-falhas.js, tools/boletim-estado.js, tools/boletim-trava.js…"
+  },
+  "degrau4": {
+    "decidiria": "mesclar",
+    "motivo": "só arquivos não essenciais (4)"
+  }
+}
