@@ -7,6 +7,7 @@ const { diagnosticoDaBarreira } = require('./socorro');
 const { lerNivel, resumo: resumoAutonomia } = require('./autonomia');
 // A faixa vem do MAPA, não de uma cópia: duas listas iguais divergem no dia em que uma muda.
 const { LIBERADOS_PARA_DEGRAU_4 } = require('./risco-de-arquivo');
+const { decidirBoletim } = require('./vigia-boletim');
 const { deveSalvarEstado, registrosDeRecuperacao, recuperacaoPermitida, registraRecuperacao, limpaRecuperacao, evidenciaVigiaConhecida } = require('./vigia-estado');
 let nodemailer = null;
 try { nodemailer = require('nodemailer'); } catch (e) {}
@@ -44,6 +45,8 @@ const CAUSAS_VIGIA = Object.freeze([
   'saudavel', 'api-indisponivel', 'sem-execucao', 'execucao-falhou',
   'fila-estagnada', 'turnos-duplicados', 'turno-ausente', 'bateria-atrasada', 'caixa-atrasada',
   'postagem-atrasada', 'postador-desligado', 'barreira-vermelha', 'sonda-indisponivel',
+  // 10/12/2026: o boletim diário tem causa própria — "atrasado" não é "sem execução nenhuma".
+  'boletim-atrasado',
   // 05/11: estas três não estavam na lista e viravam "sonda-indisponivel" no estado —
   // o dono via falha de autonomia sem saber QUAL. Causa fechada, mas específica.
   'autonomia-ilegivel', 'autonomia-sem-prazo', 'autonomia-sem-faixa',
@@ -55,7 +58,7 @@ const CAUSAS_VIGIA = Object.freeze([
   'rede-instagram', 'rede-threads', 'rede-discord', 'rede-devto', 'rede-tumblr',
   'rede-nostr', 'rede-gmail'
 ]);
-const CAUSAS_RECUPERAVEIS = Object.freeze(['sem-execucao', 'turno-ausente', 'bateria-atrasada', 'caixa-atrasada']);
+const CAUSAS_RECUPERAVEIS = Object.freeze(['sem-execucao', 'turno-ausente', 'bateria-atrasada', 'caixa-atrasada', 'boletim-atrasado']);
 
 function falhaVigia(causa, detalhe, recuperavel = false) {
   const causaSegura = CAUSAS_VIGIA.includes(causa) ? causa : 'sonda-indisponivel';
@@ -142,6 +145,9 @@ async function acao(rotulo, arquivo) {
   // execuções sozinha não conta isso: ela pode estar toda verde e antiga.
   const cabecaMain = await buscaJSON('https://api.github.com/repos/' + REPO + '/commits/main').catch(() => null);
   const runsExame = await buscaJSON('https://api.github.com/repos/' + REPO + '/actions/workflows/evolucao.yml/runs?per_page=10').catch(() => null);
+  // 10/12/2026: o boletim diário (cron 09:23Z) não tinha sonda nenhuma. Ele não avisa quando NÃO
+  // roda — e não rodou em 10/12 (nenhuma execução às 13:58Z). Aqui ele passa a ser observado.
+  const runsBoletim = await buscaJSON('https://api.github.com/repos/' + REPO + '/actions/workflows/boletim-de-falhas.yml/runs?per_page=5').catch(() => null);
 
   itens.push(await verifica('Casa postando (site)', async () => {
     const desligadoAMao = String((estadoPostador && estadoPostador.state) || '').toLowerCase();
@@ -278,6 +284,12 @@ async function acao(rotulo, arquivo) {
       return sondaSaudavel('bateria em andamento há ' + idade.toFixed(1) + 'h', 'bateria-em-andamento');
     }
     return sondaSaudavel('último exame há ' + idade.toFixed(1) + 'h', 'bateria-recem-executada');
+  }));
+
+  itens.push(await verifica('Boletim de falhas', async () => {
+    const veredito = decidirBoletim(runsBoletim ? runsBoletim.workflow_runs : null);
+    if (!veredito.saudavel) throw falhaVigia(veredito.causa, veredito.detalhe, veredito.recuperavel);
+    return sondaSaudavel(veredito.detalhe, veredito.evidencia);
   }));
 
   for (const par of [['itch Ceifalume', 'https://rebocl-brank.itch.io/ceifalume'], ['itch Prancheta', 'https://rebocl-brank.itch.io/prancheta']]) {
@@ -526,12 +538,14 @@ async function acao(rotulo, arquivo) {
   const t = itens.find(i => i.nome === 'Chat por e-mail (24h)');
   const b = itens.find(i => i.nome === 'Bateria do cérebro');
   const cb = itens.find(i => i.nome === 'Caixa de e-mail');
+  const bo = itens.find(i => i.nome === 'Boletim de falhas');
   const referencia = Date.parse(agora);
 
   // Uma volta saudável remove o freio dessa família: uma nova pane futura pode receber a
   // primeira tentativa imediatamente, sem herdar uma tentativa antiga.
   if (t && t.ok && cb && cb.ok) recuperacoes = limpaRecuperacao(recuperacoes, 'email');
   if (b && b.ok) recuperacoes = limpaRecuperacao(recuperacoes, 'exame');
+  if (bo && bo.ok) recuperacoes = limpaRecuperacao(recuperacoes, 'boletim');
 
   async function tentaRecuperar(chave, rotulo, arquivo) {
     if (!recuperacaoPermitida(recuperacoes, chave, referencia)) {
@@ -549,6 +563,8 @@ async function acao(rotulo, arquivo) {
   if (t && !t.ok && t.recuperavel) await tentaRecuperar('email', 'E-mail (turno)', 'email.yml');
   if (b && !b.ok && b.recuperavel) await tentaRecuperar('exame', 'Bateria (exame)', 'evolucao.yml');
   if (cb && !cb.ok && cb.recuperavel) await tentaRecuperar('email', 'Caixa (turno)', 'email.yml');
+  // O boletim é família própria e espaçada (24h): um dia perdido vira UM dispatch, não 96.
+  if (bo && !bo.ok && bo.recuperavel) await tentaRecuperar('boletim', 'Boletim (24h)', 'boletim-de-falhas.yml');
 
   // Persistência econômica: mudança entra na hora; casa estável deixa um pulso por hora, para que
   // capacidade/continuidade não confundam estado verde silencioso com vigia parado.

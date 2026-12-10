@@ -89,6 +89,9 @@ async function executa(estadoInicial, configuracao = {}) {
     require: (nome) => {
       if (nome === 'fs') return fsFalso;
       if (nome === './vigia-estado') return estadoVigia;
+      // 10/12/2026: o vigia passou a sondar o boletim diário; o módulo de decisão é puro (sem
+      // rede, sem fs) e entra no isolamento como os outros.
+      if (nome === './vigia-boletim') return require('../vigia-boletim');
       if (nome === './socorro') return require('../socorro');
       // O item de autonomia lê autonomia.json pelo fs falso; a leitura é pura, sem rede.
       if (nome === './autonomia') return require('../autonomia');
