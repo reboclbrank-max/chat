@@ -2,10 +2,21 @@
 /* Boletim de falhas e oportunidades (24h) — varre os repositórios da casa,
  * coleta runs com falha, PRs com checagem vermelha/ausente e issues novas,
  * e publica/atualiza UMA issue única no chat. Não imprime tokens.
- * Uso: BOLETIM_DRY=1 node tools/boletim-de-falhas.js   (só mostra)
+ *
+ * DESDE 10/12/2026 ele também DECIDE: cada run com falha é classificada (infra, conteúdo, estado,
+ * cancelada, sem-passo) e a classificação vira ação recomendada. Uma única categoria é corrigida
+ * sozinha — falha de INFRAESTRUTURA na primeira tentativa (checkout/setup), onde repetir a mesma
+ * execução é seguro e idempotente. O teto é 3 repetições por boletim e a trava é o próprio
+ * `run_attempt`: repetida uma vez, a execução passa a ter tentativa 2 e nunca mais é repetida,
+ * mesmo que o boletim rode de novo no mesmo dia. O workflow tem `concurrency: boletim-falhas`,
+ * então dois boletins nunca decidem ao mesmo tempo.
+ *
+ * Uso: BOLETIM_DRY=1 node tools/boletim-de-falhas.js   (só mostra, não repete nada)
  *      node tools/boletim-de-falhas.js                 (publica/atualiza)
  */
 'use strict';
+
+const { planejarAcoes } = require('./boletim-acoes');
 
 const OWNER = 'reboclbrank-max';
 const REPOS = ['site', 'base', 'chat', 'agente', 'motor'];
@@ -34,8 +45,7 @@ function hora(iso) {
 
 async function main() {
   const corte = Date.now() - JANELA_H * 3600 * 1000;
-  const linhas = [];
-  const falhas = [];
+  const achados = [];
   const semAcesso = [];
 
   for (const repo of REPOS) {
@@ -43,7 +53,10 @@ async function main() {
     if (d.__erro) { semAcesso.push(`${repo} (runs=${d.__erro})`); continue; }
     for (const r of d.workflow_runs || []) {
       if (r.conclusion === 'failure' && Date.parse(r.created_at) > corte) {
-        falhas.push(`- **${repo}** · ${r.name} · run \`${r.id}\` · ${r.created_at.slice(0, 16).replace('T', ' ')}Z · ${r.html_url}`);
+        // Os PASSOS dizem onde caiu; sem eles a decisão seria chute. Se a leitura falhar, o run
+        // entra como "sem-passo-identificado" e não vira ação automática.
+        const jobs = await api(`/repos/${OWNER}/${repo}/actions/runs/${r.id}/jobs`);
+        achados.push({ repo, run: r, jobs: jobs && !jobs.__erro ? jobs : null });
       }
     }
   }
@@ -73,12 +86,29 @@ async function main() {
     }
   }
 
+  const { dossies, automaticas } = planejarAcoes(achados);
+
+  // Aqui é a única parte que AGE. Teto e trava vêm do módulo (teto) e do `run_attempt` (trava).
+  const executadas = [];
+  if (!DRY) {
+    for (const a of automaticas) {
+      const r = await fetch(`https://api.github.com/repos/${OWNER}/${a.repo}/actions/runs/${a.run_id}/rerun`, {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${TOKEN}`, Accept: 'application/vnd.github+json', 'User-Agent': 'boletim-de-falhas' },
+      });
+      executadas.push(`- **${a.repo}** · run \`${a.run_id}\` · ${a.passo ? 'passo `' + a.passo + '` · ' : ''}repetição ${r.status === 201 ? 'pedida ✅' : 'recusada (HTTP ' + r.status + ')'}`);
+    }
+  }
+
   const agora = new Date().toISOString().slice(0, 16).replace('T', ' ');
   const secao = [
     `## ${agora}Z (últimas ${JANELA_H}h)`,
     '',
-    `**Runs com falha (${falhas.length}):**`,
-    falhas.length ? falhas.join('\n') : '- nenhum',
+    `**Runs com falha (${achados.length}) — o que cada uma pede:**`,
+    dossies.length ? dossies.join('\n') : '- nenhuma',
+    '',
+    `**Corrigido sozinho nesta rodada (${executadas.length}):**`,
+    executadas.length ? executadas.join('\n') : (automaticas.length ? '- ação planejada, mas em modo seco (BOLETIM_DRY)' : '- nada — nenhuma falha era de infraestrutura na primeira tentativa'),
     '',
     `**PRs abertos (${prs.length}):**`,
     prs.length ? prs.join('\n') : '- nenhum',
