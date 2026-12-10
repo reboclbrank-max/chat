@@ -2032,3 +2032,31 @@ mais frouxo: a cobertura dos dois pontos agora é comportamental, não um númer
 **Limites.** As duas mensagens são de interface local; não provam ausência de outras falhas
 silenciosas fora do escopo contado (o contador cobre os arquivos de produto listados), não
 substituem uso humano e não prometem entrega ou disponibilidade.
+
+### Revisão de risco da entrega principal (10/12) — dois defeitos achados e corrigidos
+
+**1. A casca v111 não existia no código.** A continuidade anunciava `rebocl-chat-v111` com os
+320 ativos `*-browser.js` no precache, mas o `sw.js` seguia em **v110** — a lista de ativos tinha
+sido ampliada sem trocar o nome do cache. Consequência real: quem já tinha a casca instalada
+continuava com o cache antigo e nunca baixava os ativos novos pelo `precache`; só funcionava por
+`<script src>`. Corrigido para **v111** (comentário e `CACHE` juntos).
+
+**Por que o teste não pegou.** `pwa-atualizacao-segura` exigia que a continuidade **mencionasse**
+`rebocl-chat-v<versão>` — e uma menção antiga (v110, de uma rodada anterior) satisfazia a
+asserção. O guarda passou a exigir que a **menção mais recente** do documento seja a versão do
+cache. Prova negativa executada: devolver o `sw.js` para v110 faz o teste falhar com
+"a menção mais recente da continuidade é v111, mas o cache é v110"; com v111 volta a 24/24.
+
+**2. `metricas-marketing.yml` empurrava direto para a `main`.** O job diário tinha
+`contents: write` e `git push origin main`, contrariando a regra escrita no próprio repositório
+("nenhum workflow além do mesclador mexe na main"). Ele roda por `schedule` — sem passar pelo
+check obrigatório `testes` —, então a `main` receberia um commit diário sem barreira. Agora o job
+**empurra um ramo** (`metricas/resumo-diario`), como os dois workflows de dossiê já fazem;
+publicar o resumo passou a ser decisão de merge revisado. O orçamento de `contents: write`
+continua declarado, e a auditoria ganhou a trava que faltava: qualquer `git push` para `main` ou
+`HEAD:main` fora do padrão faz `auditoria-workflows` falhar (17/17 seguem verdes).
+
+**Limites.** O resumo de métricas deixa de aparecer sozinho no dashboard: ele nasce no ramo e
+depende de merge. O guarda novo da casca compara textos do `sw.js` e da continuidade — não abre
+navegador, não prova Cache Storage real. E nenhum dos dois pontos acima diz nada sobre a senha de
+aplicativo do Bluesky, que continua exposta e sem substituta.

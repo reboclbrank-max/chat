@@ -96,6 +96,11 @@ testa('a versão da casca é única, coerente com o cache e registrada na contin
   assert(Number.isInteger(numero) && numero >= 94, 'versão da casca regrediu: v' + versaoCasca[1]);
   assert(new RegExp('Service worker v' + numero + '\\b').test(sw), 'comentário do worker não bate com o CACHE');
   assert(new RegExp('rebocl-chat-v' + numero + '\\b').test(continuidade), 'continuidade não registra a casca v' + numero);
+  // Um registro ANTIGO da versão não pode valer como registro do bump de hoje: foi assim que a
+  // casca v111 (320 ativos novos no precache) ficou anunciada na continuidade enquanto o sw.js
+  // seguia em v110. A menção mais recente do documento tem de ser a versão do cache.
+  const mencoes = [...continuidade.matchAll(/rebocl-chat-v(\d+)/g)].map((m) => Number(m[1]));
+  assert.equal(mencoes[mencoes.length - 1], numero, 'a menção mais recente da continuidade é v' + mencoes[mencoes.length - 1] + ', mas o cache é v' + numero);
 });
 
 testa('cliente compartilhado é precacheado e observado pela barreira de continuidade', () => {
