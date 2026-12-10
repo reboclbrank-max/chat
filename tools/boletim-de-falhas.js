@@ -40,7 +40,7 @@
 
 const { planejarAcoes, deveAgirAgora } = require('./boletim-acoes');
 const { lerPendencias, comPendencias, avaliarPendencia, pendenciasQueFicam } = require('./boletim-estado');
-const { NOME_TRAVA, TTL_MIN, contextoPermitido, avaliarTrava } = require('./boletim-trava');
+const { NOME_TRAVA, TTL_MIN, contextoPermitido, criarGerenciador } = require('./boletim-trava');
 
 const OWNER = 'reboclbrank-max';
 const REPOS = ['site', 'base', 'chat', 'agente', 'motor'];
@@ -84,7 +84,7 @@ function agora() {
 
 const dormir = (ms) => new Promise((r) => setTimeout(r, ms));
 
-// ── trava atômica ───────────────────────────────────────────────────────────────────────────────
+// ── trava atômica, com dono explícito ──────────────────────────────────────────────────────────
 async function bruto(caminho, metodo = 'GET', corpo = null) {
   const r = await fetch(`https://api.github.com${caminho}`, {
     method: metodo,
@@ -96,48 +96,45 @@ async function bruto(caminho, metodo = 'GET', corpo = null) {
   return { status: r.status, dados };
 }
 
-async function lerTrava() {
-  const { status, dados } = await bruto(`/repos/${REPO_TRAVA}/git/ref/tags/${NOME_TRAVA}`);
-  if (status === 404) return { existe: false, criadaEm: null };
-  if (status !== 200) return { existe: true, criadaEm: null, erro: status };
-  let criadaEm = null;
-  if (dados && dados.object && dados.object.type === 'tag') {
-    const t = await bruto(`/repos/${REPO_TRAVA}/git/tags/${dados.object.sha}`);
-    if (t.status === 200 && t.dados && t.dados.tagger) criadaEm = t.dados.tagger.date;
-  }
-  return { existe: true, criadaEm };
-}
+// Clientinho que só fala com a API de refs/tags do repositório onde o boletim roda. É injetado no
+// gerente da trava (`boletim-trava.js`), que é quem decide — e quem os testes exercitam com fixture.
+const clienteRefs = {
+  async lerRef(nome) {
+    const r = await bruto(`/repos/${REPO_TRAVA}/git/ref/tags/${nome}`);
+    if (r.status === 404) return { existe: false };
+    if (r.status !== 200) return { erro: r.status };
+    const obj = (r.dados && r.dados.object) || {};
+    return { existe: true, tagSha: obj.type === 'tag' ? obj.sha : null };
+  },
+  async lerTag(sha) {
+    const r = await bruto(`/repos/${REPO_TRAVA}/git/tags/${sha}`);
+    if (r.status !== 200 || !r.dados) return { erro: r.status };
+    return { mensagem: r.dados.message, data: r.dados.tagger && r.dados.tagger.date };
+  },
+  async criarTag({ mensagem, data }) {
+    const head = await bruto(`/repos/${REPO_TRAVA}/git/ref/heads/main`);
+    const sha = head.dados && head.dados.object ? head.dados.object.sha : null;
+    if (!sha) return null;
+    const r = await bruto(`/repos/${REPO_TRAVA}/git/tags`, 'POST', {
+      tag: NOME_TRAVA, message: mensagem, object: sha, type: 'commit',
+      tagger: { name: 'boletim-de-falhas', email: 'boletim@local', date: new Date(data).toISOString().replace(/\.\d+Z$/, 'Z') },
+    });
+    return r.status === 201 && r.dados ? { sha: r.dados.sha } : null;
+  },
+  async criarRef(nome, sha) {
+    const r = await bruto(`/repos/${REPO_TRAVA}/git/refs`, 'POST', { ref: `refs/tags/${nome}`, sha });
+    return { ok: r.status === 201, status: r.status };
+  },
+  async apagarRef(nome) {
+    const r = await bruto(`/repos/${REPO_TRAVA}/git/refs/tags/${nome}`, 'DELETE');
+    return { ok: r.status === 204 || r.status === 404, status: r.status };
+  },
+};
 
-async function pegarTrava() {
-  const atual = await lerTrava();
-  const veredito = avaliarTrava(atual.existe, atual.criadaEm, new Date(), TTL_MIN);
-  if (veredito.limpar) {
-    await bruto(`/repos/${REPO_TRAVA}/git/refs/tags/${NOME_TRAVA}`, 'DELETE');
-  }
-  if (!veredito.pode) return { ok: false, motivo: veredito.porque };
-  const head = await bruto(`/repos/${REPO_TRAVA}/git/ref/heads/main`);
-  const sha = head.dados && head.dados.object ? head.dados.object.sha : null;
-  if (!sha) return { ok: false, motivo: 'não consegui ler o commit da main para amarrar a trava' };
-  const tag = await bruto(`/repos/${REPO_TRAVA}/git/tags`, 'POST', {
-    tag: NOME_TRAVA,
-    message: 'trava do boletim de falhas — tomada para uma rodada de decisão',
-    object: sha, type: 'commit',
-    tagger: { name: 'boletim-de-falhas', email: 'boletim@local', date: new Date().toISOString().replace(/\.\d+Z$/, 'Z') },
-  });
-  if (tag.status !== 201 || !tag.dados || !tag.dados.sha) {
-    return { ok: false, motivo: 'não consegui criar a tag da trava (HTTP ' + tag.status + ')' };
-  }
-  const ref = await bruto(`/repos/${REPO_TRAVA}/git/refs`, 'POST', { ref: `refs/tags/${NOME_TRAVA}`, sha: tag.dados.sha });
-  if (ref.status !== 201) {
-    return { ok: false, motivo: 'a trava foi tomada por outra rodada no meio do caminho (HTTP ' + ref.status + ')' };
-  }
-  return { ok: true, nome: NOME_TRAVA };
-}
-
-async function soltarTrava() {
-  const { status } = await bruto(`/repos/${REPO_TRAVA}/git/refs/tags/${NOME_TRAVA}`, 'DELETE');
-  return status === 204 || status === 404;
-}
+const TRAVA = criarGerenciador(clienteRefs, { ttlMin: TTL_MIN, nome: NOME_TRAVA });
+// Token de dono: identifica ESTA rodada. Quem não é dono não repete e não apaga a trava alheia.
+const TOKEN_TRAVA = 'run' + (process.env.GITHUB_RUN_ID || 'local') + '-' +
+  Math.random().toString(36).slice(2, 10);
 
 async function main() {
   const corte = Date.now() - JANELA_H * 3600 * 1000;
@@ -225,11 +222,17 @@ async function main() {
     }
     // Trava atômica: sem ela, outra rodada (de qualquer origem) poderia agir ao mesmo tempo.
     if (!trava) {
-      trava = await pegarTrava();
+      trava = await TRAVA.tomar(TOKEN_TRAVA);
       if (!trava.ok) {
         pedidos.push({ a, situacao: 'trava-ocupada', detalhe: trava.motivo });
         continue;
       }
+    }
+    // Dono antes de CADA repetição: se o TTL venceu no meio, ou outra rodada assumiu, não age.
+    const posse = await TRAVA.souDono(TOKEN_TRAVA);
+    if (!posse.dono) {
+      pedidos.push({ a, situacao: 'trava-perdida', detalhe: posse.motivo });
+      continue;
     }
     // E relê a execução imediatamente antes de agir.
     const atual = await api(`/repos/${OWNER}/${a.repo}/actions/runs/${a.run_id}`);
@@ -269,7 +272,7 @@ async function main() {
   }
   } finally {
     // Solta a trava mesmo se algo estourar no meio. Trava órfã também tem TTL (15 min).
-    if (trava && trava.ok) await soltarTrava();
+    if (trava && trava.ok) await TRAVA.soltar(TOKEN_TRAVA);
   }
 
   // ── 5. texto do relatório ───────────────────────────────────────────────────────────────────
@@ -284,7 +287,7 @@ async function main() {
     }
     if (p.situacao === 'recusada') return `${base} · pedido **recusado** pela API (nada foi repetido)`;
     if (p.situacao === 'ja-pedida') return `${base} · ${p.detalhe}`;
-    if (['fora-do-workflow-boletim', 'sem-credencial', 'trava-ocupada'].includes(p.situacao)) return `${base} · não repeti: ${p.detalhe}`;
+    if (['fora-do-workflow-boletim', 'sem-credencial', 'trava-ocupada', 'trava-perdida'].includes(p.situacao)) return `${base} · não repeti: ${p.detalhe}`;
     if (p.situacao === 'nao-agiu') return `${base} · não repeti: ${p.detalhe}`;
     return `${base} · ${p.detalhe}`;
   };

@@ -104,21 +104,23 @@ ok('o boletim usa a identidade (não `GITHUB_ACTIONS` cru) e a trava antes do PO
   assert.match(fonte, /const CONTEXTO = contextoPermitido\(process\.env\)/);
   assert(!/process\.env\.GITHUB_ACTIONS === 'true'/.test(fonte), 'a decisão não pode ficar solta no arquivo');
   assert.match(fonte, /if \(!CONTEXTO\.permitido\)/);
-  const iTrava = fonte.indexOf('trava = await pegarTrava()');
+  const iTrava = fonte.indexOf('trava = await TRAVA.tomar(TOKEN_TRAVA)');
   const iPost = fonte.indexOf('/rerun');
   assert(iTrava > 0 && iPost > 0 && iTrava < iPost, 'a trava vem antes do POST de repetição');
   assert.match(fonte, /if \(!trava\.ok\)/, 'fail closed: sem trava, não age');
   assert.match(fonte, /trava-ocupada/);
   assert.match(fonte, /\} finally \{/, 'a trava tem de ser solta sempre');
-  assert.match(fonte, /if \(trava && trava\.ok\) await soltarTrava\(\)/);
+  assert.match(fonte, /await TRAVA\.soltar\(TOKEN_TRAVA\)/, 'e solta com conferência de dono');
 });
 
-ok('a trava é referência de nome FIXO (atômica), com tag anotada e TTL', () => {
+ok('a trava é referência de nome FIXO (atômica), com tag anotada, dono e TTL', () => {
   const fonte = ler('tools/boletim-de-falhas.js');
-  assert.match(fonte, /git\/tags`, 'POST'/, 'a data da tomada fica na tag anotada');
-  assert.match(fonte, /ref: `refs\/tags\/\$\{NOME_TRAVA\}`/, 'o nome da referência é fixo — é o que dá exclusividade');
-  assert.match(fonte, /ref\.status !== 201/, 'a segunda criação (422) significa que outra rodada ganhou');
-  assert.strictEqual(typeof NOME_TRAVA, 'string');
+  assert.match(fonte, /ref: `refs\/tags\/\$\{nome\}`/, 'o nome da referência é fixo — é o que dá exclusividade');
+  assert.match(fonte, /return \{ ok: r\.status === 201, status: r\.status \}/, 'conflito (422) significa que outra rodada ganhou');
+  assert.match(fonte, /git\/tags`, 'POST'/, 'a tag anotada é criada pelo cliente do boletim');
+  const mod = ler('tools/boletim-trava.js');
+  assert.match(mod, /mensagem: marcarDono\(token, agora\(\)\)/, 'a tag carrega o dono (token da rodada)');
+  assert.match(mod, /const idade = idadeMinutos\(e\.criadaEm, agora\(\)\)/, 'dono só vale enquanto não vence');
   assert.strictEqual(NOME_TRAVA, 'trava-boletim');
   assert(TTL_MIN > 0 && TTL_MIN <= 60, 'TTL tem de ser curto e existir: ' + TTL_MIN);
 });
