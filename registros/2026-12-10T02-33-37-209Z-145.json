@@ -1,0 +1,27 @@
+{
+  "quando": "2026-12-10T02:33:37.209Z",
+  "origem": "ao-vivo",
+  "pr": 145,
+  "sha": "ac5511124f3dc07bff72deb5e121e9bbd8278d76",
+  "mesclada": false,
+  "mergeSha": null,
+  "titulo": "Credenciais: comparar o segredo atual com o histórico, só com um sim/não (draft, sem merge)",
+  "barreira": "success",
+  "arquivos": [
+    ".github/workflows/seguranca-chaves.yml",
+    "tools/comparar-credencial-historico.js",
+    "tools/testes/comparar-credencial-historico.js",
+    "tools/testes/roda-testes.js"
+  ],
+  "essenciais": [
+    ".github/workflows/seguranca-chaves.yml"
+  ],
+  "hoje": {
+    "decidiria": "recusar",
+    "motivo": "PR em rascunho"
+  },
+  "degrau4": {
+    "decidiria": "recusar",
+    "motivo": "fora até da faixa hipotética: .github/workflows/seguranca-chaves.yml"
+  }
+}
