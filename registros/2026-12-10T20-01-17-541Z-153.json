@@ -1,0 +1,26 @@
+{
+  "quando": "2026-12-10T20:01:17.541Z",
+  "origem": "ao-vivo",
+  "pr": 153,
+  "sha": "11e365d0c7559ce11a2753cc8a5a2410479d4625",
+  "mesclada": false,
+  "mergeSha": null,
+  "titulo": "Trava do boletim ganha dono — criação atômica não garante exclusividade",
+  "barreira": "success",
+  "arquivos": [
+    "tools/boletim-de-falhas.js",
+    "tools/boletim-trava.js",
+    "tools/testes/boletim-trava-dono.js",
+    "tools/testes/boletim-trava.js",
+    "tools/testes/roda-testes.js"
+  ],
+  "essenciais": [],
+  "hoje": {
+    "decidiria": "recusar",
+    "motivo": "fora da faixa: tools/boletim-de-falhas.js, tools/boletim-trava.js, tools/testes/boletim-trava-dono.js…"
+  },
+  "degrau4": {
+    "decidiria": "mesclar",
+    "motivo": "só arquivos não essenciais (5)"
+  }
+}
