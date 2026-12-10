@@ -1,0 +1,149 @@
+// Boletim — o RESULTADO das repetições, e não a promessa delas (correção da auditoria de 10/12).
+//
+// O que este contrato prende:
+//   1. o estado das pendências mora na própria issue, num marcador HTML — e o marcador é único,
+//      sempre substituído, nunca duplicado;
+//   2. `resolvido` SÓ quando a execução saiu da tentativa 1 e a última terminou VERDE;
+//   3. `falhou-de-novo` mantém o problema ABERTO e diz o resultado, em vez de sumir com ele;
+//   4. rodando, sem resposta ou com erro de leitura: nada é afirmado (`pendente`/`desconhecida`), e
+//      o item volta para a próxima rodada;
+//   5. o módulo é puro: sem rede, sem disco, sem console — quem busca o run é o boletim;
+//   6. estático: o relatório não diz "corrigido" para pedido, e pedido repetido não é pedido de novo
+//      entre duas rodadas (deduplicação por repo#run).
+'use strict';
+const assert = require('assert');
+const fs = require('fs');
+const path = require('path');
+const raiz = path.resolve(__dirname, '../..');
+const ler = (p) => fs.readFileSync(path.join(raiz, p), 'utf8');
+
+const { lerPendencias, comPendencias, avaliarPendencia, pendenciasQueFicam } = require('../boletim-estado');
+
+let certos = 0;
+let falhas = 0;
+function ok(nome, fn) {
+  try { fn(); certos++; console.log('✔ ' + nome); } catch (e) { falhas++; console.error('✘ ' + nome + ' — ' + e.message); }
+}
+
+const corpoCom = (lista) => comPendencias('## seção de hoje\n\n---\n\nhistórico antigo', lista);
+const p1 = { repo: 'chat', run_id: 48594270415, tentativa: 1, pedido_em: '2026-12-10T16:40:00Z', passo: 'Run actions/checkout' };
+
+// ── 1. ida e volta do estado, sem duplicar marcador ─────────────────────────────────────────
+ok('pendência vai e volta pela issue, com os campos que interessam', () => {
+  const corpo = corpoCom([p1]);
+  const lidas = lerPendencias(corpo);
+  assert.strictEqual(lidas.length, 1);
+  assert.strictEqual(lidas[0].repo, 'chat');
+  assert.strictEqual(lidas[0].run_id, 48594270415);
+  assert.strictEqual(lidas[0].tentativa, 1);
+});
+
+ok('atualizar duas vezes não acumula marcador (senão o corpo cresce e a leitura fica ambígua)', () => {
+  const duas = comPendencias(corpoCom([p1]), [p1]);
+  assert.strictEqual((duas.match(/boletim-pendencias:/g) || []).length, 1);
+  assert.strictEqual(lerPendencias(duas).length, 1);
+  const trocada = comPendencias(corpoCom([p1]), [{ repo: 'site', run_id: 7 }]);
+  assert.strictEqual(lerPendencias(trocada).length, 1);
+  assert.strictEqual(lerPendencias(trocada)[0].run_id, 7, 'o marcador novo substitui o antigo');
+});
+
+ok('lista vazia apaga o marcador; corpo sem marcador devolve lista vazia', () => {
+  assert(!comPendencias(corpoCom([p1]), []).includes('boletim-pendencias:'));
+  assert.deepStrictEqual(lerPendencias('texto qualquer'), []);
+  assert.deepStrictEqual(lerPendencias(''), []);
+  assert.deepStrictEqual(lerPendencias('<!-- boletim-pendencias: {quebrado -->'), []);
+  assert.deepStrictEqual(lerPendencias('<!-- boletim-pendencias: [{"repo":"x"}] -->'), [],
+    'entrada sem run_id é descartada');
+});
+
+ok('entrada estranha não vira ação: só campos conhecidos, e com teto', () => {
+  const suja = comPendencias('', [{ repo: 'chat', run_id: 1, extra: 'ignorar', passo: 7 }]);
+  const lidas = lerPendencias(suja);
+  assert.strictEqual(lidas[0].passo, '7');
+  assert(!('extra' in lidas[0]));
+  const muitas = comPendencias('', Array.from({ length: 50 }, (_, i) => ({ repo: 'chat', run_id: i + 1 })));
+  assert(lerPendencias(muitas).length <= 20, 'teto de pendências');
+});
+
+// ── 2. desfecho: só é resolvido o que terminou verde ────────────────────────────────────────
+ok('tentativa 2 verde = resolvido; tentativa 2 vermelha = ABERTO', () => {
+  const verde = avaliarPendencia(p1, { status: 'completed', conclusion: 'success', run_attempt: 2 });
+  assert.strictEqual(verde.situacao, 'resolvido');
+  assert.match(verde.porque, /verde/);
+
+  const vermelho = avaliarPendencia(p1, { status: 'completed', conclusion: 'failure', run_attempt: 2 });
+  assert.strictEqual(vermelho.situacao, 'falhou-de-novo');
+  assert.match(vermelho.porque, /ABERTO/);
+  assert.match(vermelho.porque, /failure/);
+});
+
+ok('ainda rodando, nem começou, ou leitura falhou: NÃO se afirma nada', () => {
+  assert.strictEqual(avaliarPendencia(p1, { status: 'in_progress', run_attempt: 2 }).situacao, 'pendente');
+  assert.strictEqual(avaliarPendencia(p1, { status: 'queued', run_attempt: 1 }).situacao, 'pendente');
+  assert.strictEqual(avaliarPendencia(p1, { status: 'completed', conclusion: 'success', run_attempt: 1 }).situacao,
+    'pendente', 'sem sair da tentativa 1 nada foi repetido ainda');
+  assert.strictEqual(avaliarPendencia(p1, { __erro: 404 }).situacao, 'desconhecida');
+  assert.strictEqual(avaliarPendencia(p1, null).situacao, 'desconhecida');
+});
+
+ok('só pendente/desconhecida ficam para a próxima rodada', () => {
+  const avaliadas = [
+    { pendencia: p1, situacao: 'resolvido' },
+    { pendencia: { repo: 'site', run_id: 2 }, situacao: 'falhou-de-novo' },
+    { pendencia: { repo: 'base', run_id: 3 }, situacao: 'pendente' },
+    { pendencia: { repo: 'motor', run_id: 4 }, situacao: 'desconhecida' }
+  ];
+  const ficam = pendenciasQueFicam(avaliadas).map((p) => p.run_id).sort();
+  assert.deepStrictEqual(ficam, [3, 4], 'resolvido e falhou-de-novo têm desfecho: não ficam pendentes');
+});
+
+ok('o módulo do estado é puro', () => {
+  const fonte = ler('tools/boletim-estado.js').replace(/^\/\/.*$/gm, '');
+  for (const proibido of ['fetch(', 'https://', 'console.', 'child_process', "require('fs')", 'process.env']) {
+    assert(!fonte.includes(proibido), 'não pode conter: ' + proibido);
+  }
+});
+
+// ── 3. integração: honestidade e deduplicação no relatório ─────────────────────────────────
+ok('o relatório separa "pedida" de "resolvido" e diz o que ficou aberto', () => {
+  const fonte = ler('tools/boletim-de-falhas.js');
+  assert.match(fonte, /Repetições pedidas nesta rodada/);
+  assert.match(fonte, /pedir NÃO é corrigir/);
+  assert.match(fonte, /Resultado das repetições anteriores/);
+  assert.match(fonte, /resolvido, verificado/);
+  assert.match(fonte, /continua ABERTO/);
+  assert(!/Corrigido sozinho/i.test(fonte));
+});
+
+ok('duas rodadas não pedem a mesma repetição duas vezes', () => {
+  const fonte = ler('tools/boletim-de-falhas.js');
+  assert.match(fonte, /const jaPedidas = new Set\(pendenciasAntigas\.map/);
+  assert.match(fonte, /if \(jaPedidas\.has\(chave\)\)/);
+  // e a trava final antes do POST é a releitura da execução
+  assert.match(fonte, /const veredito = deveAgirAgora\(atual\)/);
+  assert.match(fonte, /if \(!veredito\.agir\)/);
+});
+
+ok('o workflow do boletim serializa as rodadas (sem duplicação em concorrência)', () => {
+  const wf = ler('.github/workflows/boletim-de-falhas.yml');
+  assert.match(wf, /concurrency:\s*\n\s*group: boletim-falhas/);
+  assert.match(wf, /cancel-in-progress: false/, 'não cancelar no meio: a publicação da issue precisa terminar');
+  // e não ganhou permissão nova para isso
+  assert.match(wf, /permissions:\s*\n\s*contents: read\s*\n\s*issues: write/);
+});
+
+ok('a sonda de autonomia é fixture: só dispatch, sem segredo, sem entrega — e está na lista', () => {
+  const wf = ler('.github/workflows/sonda-autonomia.yml');
+  assert.match(wf, /on:\s*\n\s*workflow_dispatch:/);
+  assert(!/schedule:|push:|pull_request:/.test(wf), 'a sonda não pode rodar sozinha');
+  assert(!/\$\{\{\s*secrets\./.test(wf), 'a sonda não lê segredo');
+  assert(!/curl|wget|gh api|git push|npm publish/i.test(wf), 'a sonda não entrega nada');
+  assert.match(wf, /Preparo \(infra da sonda\)/);
+  const { PERMITIDOS, PASSOS_DE_INFRA } = require('../boletim-acoes');
+  assert(PERMITIDOS.chat.includes('sonda-autonomia.yml'));
+  assert(PASSOS_DE_INFRA.includes('preparo (infra da sonda)'),
+    'o nome do passo da sonda precisa ser infraestrutura conhecida, senão o portão trava');
+});
+
+console.log('\ncontrato do resultado das repetições: ' + certos + '/' + (certos + falhas));
+process.exit(falhas ? 1 : 0);

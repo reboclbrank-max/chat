@@ -9,7 +9,12 @@
 //   3. sem os passos da execução não há decisão no chute;
 //   4. o dossiê é montado com campos da API (repo, workflow, run, tentativa, passo, job, URL) —
 //      nada de recorte de log/stderr, que é conteúdo arbitrário;
-//   5. existe teto (3) por rodada, e o integrador só age fora do modo seco.
+//   5. existe teto (3) por rodada, e o integrador só age fora do modo seco;
+//   6. AUDITORIA 10/12: "repetição pedida" não é "corrigido" — o módulo só autoriza; o desfecho é
+//      conferido à parte (`boletim-estado.js`) e só vira resolvido com a tentativa nova VERDE;
+//   7. AUDITORIA 10/12: só workflow de VALIDAÇÃO (`PERMITIDOS`) é repetido, e só se nenhum passo
+//      fora da infraestrutura tiver executado em nenhum job — falha no checkout de um job não prova
+//      que os outros não fizeram efeito.
 'use strict';
 const assert = require('assert');
 const fs = require('fs');
@@ -17,8 +22,8 @@ const path = require('path');
 const raiz = path.resolve(__dirname, '../..');
 const ler = p => fs.readFileSync(path.join(raiz, p), 'utf8');
 
-const { CATEGORIAS, TETO_ACOES, primeiroPassoFalho, decidir, dossie, planejarAcoes } =
-  require('../boletim-acoes');
+const { CATEGORIAS, TETO_ACOES, PERMITIDOS, primeiroPassoFalho, decidir, dossie, planejarAcoes,
+  podeRepetir, deveAgirAgora, rascunho } = require('../boletim-acoes');
 
 let certos = 0;
 let falhas = 0;
@@ -29,6 +34,7 @@ function ok(nome, fn) {
 // ── dados de apoio, no formato que a API devolve ──────────────────────────────────────────────
 const runFalho = (extra = {}) => Object.assign({
   id: 48575379204, name: 'conferir-tudo', conclusion: 'failure', run_attempt: 1,
+  path: '.github/workflows/conferir-tudo.yml',
   status: 'completed', html_url: 'https://github.com/reboclbrank-max/site/actions/runs/48575379204'
 }, extra);
 const jobs = (...passos) => ({
@@ -208,6 +214,93 @@ ok('a decisão devolve sempre categoria fechada', () => {
     assert(CATEGORIAS.includes(decidir(c, null).categoria));
   }
   assert.strictEqual(new Set(CATEGORIAS).size, CATEGORIAS.length, 'categorias não podem repetir');
+});
+
+// ── 9. AUDITORIA: limite de segurança da repetição automática ───────────────────────────────
+ok('só workflow de validação da lista é repetido; publicação/entrega NUNCA', () => {
+  const infraSó = jobs(['Set up job', 'success'], ['Run actions/checkout', 'failure']);
+  const permitido = podeRepetir('site', runFalho({ path: '.github/workflows/conferir-tudo.yml' }), infraSó);
+  assert.strictEqual(permitido.permitido, true, permitido.porque);
+  for (const arquivo of ['postagem-diaria.yml', 'enviar-itch.yml', 'marketing-24h.yml', 'email.yml']) {
+    const v = podeRepetir('site', runFalho({ path: '.github/workflows/' + arquivo }), infraSó);
+    assert.strictEqual(v.permitido, false, arquivo + ' não pode ser repetido');
+    assert.match(v.porque, /fora da lista de repetição segura/);
+  }
+  // repositório sem lista nenhuma: nada é repetido
+  assert.strictEqual(podeRepetir('motor', runFalho(), infraSó).permitido, false);
+});
+
+ok('falha no checkout de UM job não autoriza repetir se OUTRO job já executou algo', () => {
+  // O aviso do dono, literal: "uma falha no checkout de um job não prova que outros jobs da mesma
+  // execução não tiveram efeitos".
+  const doisJobs = { jobs: [
+    { name: 'a', steps: [{ name: 'Set up job', conclusion: 'success' },
+      { name: 'Run actions/checkout', conclusion: 'failure' }] },
+    { name: 'publica', steps: [{ name: 'Set up job', conclusion: 'success' },
+      { name: 'Publicar post no site', conclusion: 'success' }] }
+  ] };
+  const v = podeRepetir('site', runFalho({ path: '.github/workflows/conferir-tudo.yml' }), doisJobs);
+  assert.strictEqual(v.permitido, false);
+  assert.match(v.porque, /publicar post no site/i);
+  assert.match(v.porque, /duplicar efeito/);
+});
+
+ok('passos de infraestrutura (setup, checkout, post, complete) não bloqueiam a repetição', () => {
+  const soInfra = jobs(['Set up job', 'success'], ['Post Run actions/checkout', 'success'],
+    ['Complete job', 'success'], ['Run actions/checkout', 'failure']);
+  assert.strictEqual(podeRepetir('site', runFalho({ path: '.github/workflows/barreira-offline.yml' }), soInfra).permitido, true);
+});
+
+ok('o dossiê mostra o freio e a lista de ações fica vazia quando o workflow está fora', () => {
+  const p = planejarAcoes([{ repo: 'site', run: runFalho({ path: '.github/workflows/postagem-diaria.yml' }),
+    jobs: jobs(['Run actions/checkout', 'failure']) }]);
+  assert.strictEqual(p.automaticas.length, 0);
+  assert.match(p.dossies[0], /freio de segurança/);
+  assert.match(p.dossies[0], /fora da lista de repetição segura/);
+});
+
+ok('a lista de permissões é curta, explícita e só de validação', () => {
+  assert.deepStrictEqual(Object.keys(PERMITIDOS).sort(), ['chat', 'site']);
+  for (const [repo, arquivos] of Object.entries(PERMITIDOS)) {
+    assert(Array.isArray(arquivos) && arquivos.length >= 1 && arquivos.length <= 5, repo);
+    for (const a of arquivos) {
+      assert(/\.yml$/.test(a), 'nome de arquivo explícito: ' + a);
+      assert(!/post|enviar|public|email|marketing|coment|curtir|video|instagram|threads|itch|youtube/i.test(a),
+        'entrega/publicação não entra na lista: ' + a);
+    }
+  }
+});
+
+// ── 10. AUDITORIA: trava de corrida e desfecho ──────────────────────────────────────────────
+ok('antes de agir, a execução é relida: tentativa 2 ou já não-vermelha não repetem', () => {
+  assert.strictEqual(deveAgirAgora(runFalho()).agir, true);
+  assert.strictEqual(deveAgirAgora(runFalho({ run_attempt: 2 })).agir, false);
+  assert.strictEqual(deveAgirAgora(runFalho({ conclusion: 'success' })).agir, false);
+  assert.strictEqual(deveAgirAgora({ __erro: 404 }).agir, false);
+  assert.match(deveAgirAgora({ __erro: 404 }).porque, /reler/);
+});
+
+ok('a autorização não promete resultado: o dossiê não diz "corrigido"', () => {
+  const run = runFalho({ path: '.github/workflows/conferir-tudo.yml', name: 'conferir-tudo' });
+  const p = planejarAcoes([{ repo: 'site', run, jobs: jobs(['Run actions/checkout', 'failure']) }]);
+  assert.strictEqual(p.automaticas.length, 1, 'infra de workflow permitido continua autorizada');
+  assert.match(p.dossies[0], /repetição autorizada/);
+  assert(!/corrigido/i.test(p.dossies[0]), 'dossiê não pode afirmar correção');
+  const fonte = ler('tools/boletim-de-falhas.js');
+  assert(!/Corrigido sozinho/i.test(fonte), 'o relatório não pode dizer "Corrigido sozinho"');
+  assert.match(fonte, /pedir NÃO é corrigir/);
+});
+
+ok('rascunho de correção só existe para conteúdo, e é proposta (sem merge)', () => {
+  const run = runFalho();
+  const conteudo = decidir(run, vermelhoEm('Todas as suítes'));
+  const texto = rascunho('site', run, conteudo);
+  assert.match(texto, /sem merge automático/);
+  assert.match(texto, /teste antes do conserto/);
+  assert.match(texto, /48575379204/);
+  assert(!/corrige-.*[^a-z0-9-]/.test(texto.split('`')[1] || ''), 'nome do ramo é slug, sem lixo');
+  assert.strictEqual(rascunho('site', run, decidir(run, vermelhoEm('Run actions/checkout'))), '',
+    'rascunho não se aplica a falha de infraestrutura');
 });
 
 console.log('\ncontrato do boletim → ação: ' + certos + '/' + (certos + falhas));
