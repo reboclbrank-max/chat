@@ -624,142 +624,66 @@ async function enviarBuildItch(gameId, caminhoArquivo) {
 // 🎮 ITCH.IO — enviar build via butler CLI (método oficial, sem API REST)
 // Requer: butler instalado e logado (butler login). Comando: butler push <pasta> <usuario>/<jogo>:<canal>
 async function enviarBuildItchButler(usuarioJogo, caminhoPasta, canal = 'windows') {
-  const { execFile } = await import('node:child_process');
-  const { promisify } = await import('node:util');
-  const execFileAsync = promisify(execFile);
+  // Autenticação do butler: ele aceita BUTLER_API_KEY (a mesma chave de API do itch.io),
+  // então NÃO é preciso senha da conta e nada de credencial vai em argumento de linha de
+  // comando (só no ambiente do processo filho).
+  const chave = cofre.ler('itch', 'enviarBuildItchButler');
+  const fs = await import('node:fs');
+  if (!usuarioJogo || !caminhoPasta) {
+    return registrar('itch', false, 'build não enviado: faltou usuário/jogo ou pasta');
+  }
+  if (!fs.existsSync(caminhoPasta)) {
+    return registrar('itch', false, 'build não enviado: pasta não encontrada (' + path.basename(caminhoPasta) + ')');
+  }
+  if (!chave) {
+    return registrar('itch', false, 'build não enviado: sem ITCH_API_KEYS (o butler autentica por chave de API, não por senha)');
+  }
 
+  const redigir = (texto) => String(texto == null ? '' : texto).split(chave).join('[chave]');
   try {
-    const fs = await import('node:fs');
-    if (!fs.existsSync(caminhoPasta)) {
-      return registrar('itch', false, `pasta não encontrada: ${caminhoPasta}`);
-    }
+    const { execFile } = await import('node:child_process');
+    const { promisify } = await import('node:util');
+    const execFileAsync = promisify(execFile);
 
     const alvo = `${usuarioJogo}:${canal}`;
     const { stdout, stderr } = await execFileAsync('butler', ['push', caminhoPasta, alvo], {
       timeout: 300000,
       encoding: 'utf8',
+      env: Object.assign({}, process.env, { BUTLER_API_KEY: chave }),
     });
 
-    const saida = (stdout || '') + (stderr || '');
-    if (saida.toLowerCase().includes('uploaded') || saida.toLowerCase().includes('pushed') || saida.includes('OK')) {
+    const saida = ((stdout || '') + (stderr || ''));
+    if (/uploaded|pushed|\bOK\b/i.test(saida)) {
       return registrar('itch', true, `build enviado via butler para ${alvo}`, caminhoPasta);
     }
-    return registrar('itch', true, `butler executado para ${alvo}`, saida.slice(0, 100));
+    return registrar('itch', true, `butler executado para ${alvo}`, redigir(saida).slice(0, 100));
   } catch (e) {
-    return registrar('itch', false, `butler falhou: ${e.message.slice(0, 100)}`);
+    if (e && e.code === 'ENOENT') {
+      return registrar('itch', false, 'build não enviado: butler não está instalado neste ambiente');
+    }
+    return registrar('itch', false, 'butler falhou: ' + redigir((e && e.message) || e).slice(0, 100));
   }
 }
 
-// ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-// 🎮 ITCH.IO — interação (comentar, curtir, seguir)
-// Tenta: (1) endpoints internos não documentados da itch.io API com API key;
-//        (2) automação de navegador via Puppeteer com login do itch.io.
-// A itch.io não expõe API pública para interação social, então tentamos
-// todos os caminhos disponíveis.
-async function interagirItch(acao, alvo, valor = '') {
-  const key = cofre.ler('itch', 'interagirItch');
-  const login = cofre.ler('itch_login', 'interagirItch');
-  const senha = cofre.ler('itch_senha', 'interagirItch');
+// 🎮 ITCH.IO — interação social (comentar, curtir, seguir): INDISPONÍVEL, e declarado.
+//
+// A API server-side oficial do itch.io (api.itch.io) expõe credenciais, perfil, jogos,
+// uploads, download keys, purchases e coleções. Não existe endpoint para comentar, curtir
+// ou seguir — conferido na documentação oficial. O único caminho teórico seria automação
+// de navegador entrando com a SENHA PRINCIPAL da conta, que este projeto não guarda e não
+// deve guardar. Então esta função não finge tentar: não faz rede, não lê credencial
+// nenhuma e diz o motivo. Quem quiser interagir no itch.io faz pela conta, à mão.
+const ACOES_SOCIAIS_ITCH = Object.freeze(['comentar', 'curtir', 'seguir']);
 
-  if (!key && (!login || !senha)) {
-    return registrar('itch', false, 'sem ITCH_API_KEYS ou credenciais de login (ITCH_LOGIN/ITCH_SENHA) configurado');
-  }
-
-  // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-  // MÉTODO 1: endpoints internos não documentados da itch.io API com API key
-  // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-  if (key) {
-    try {
-      const endpoints = {
-        comentar: `https://itch.io/api/1/${key}/game/${alvo}/comment`,
-        curtir: `https://itch.io/api/1/${key}/game/${alvo}/like`,
-        seguir: `https://itch.io/api/1/${key}/user/${alvo}/follow`,
-      };
-      const url = endpoints[acao];
-      if (!url) {
-        return registrar('itch', false, `acao desconhecida: ${acao}`);
-      }
-      const body = acao === 'comentar' ? { comment: valor } : {};
-      const r = await fetch(url, {
-        method: 'POST',
-        headers: {
-          Authorization: `Bearer ${key}`,
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify(body),
-        signal: AbortSignal.timeout(30000),
-      });
-      if (r.ok || r.status === 201 || r.status === 204) {
-        const j = await r.json().catch(() => ({}));
-        return registrar('itch', true, `${acao} realizado via API interna itch.io para ${alvo}`, j.id || alvo);
-      }
-      const erro = await r.text().catch(() => '');
-      if (r.status === 404 || r.status === 405 || r.status === 403) {
-        // tentar próximo método
-      } else {
-        return registrar('itch', false, `${acao} via API falhou: HTTP ${r.status}: ${erro.slice(0, 100)}`);
-      }
-    } catch (e) {
-      // cair para método 2
-    }
-  }
-
-  // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-  // MÉTODO 2: automação de navegador via Puppeteer com login do itch.io
-  // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-  if (login && senha) {
-    try {
-      const puppeteer = require('puppeteer');
-      const browser = await puppeteer.launch({
-        headless: 'new',
-        args: ['--no-sandbox', '--disable-setuid-sandbox'],
-      });
-      const page = await browser.newPage();
-      await page.setUserAgent('Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36');
-
-      // Fazer login no itch.io
-      await page.goto('https://itch.io/login', { waitUntil: 'networkidle2', timeout: 30000 });
-      await page.type('input[name="login"], input[type="email"], input[name="user[login]"]', login);
-      await page.type('input[name="password"], input[type="password"], input[name="user[password]"]', senha);
-      await page.click('button[type="submit"], input[type="submit"]');
-      await page.waitForNavigation({ waitUntil: 'networkidle2', timeout: 30000 });
-
-      // Verificar se logou
-      const estaLogado = await page.evaluate(() => {
-        return !document.querySelector('a[href*="/login"]') && !document.querySelector('form[action*="/login"]');
-      });
-      if (!estaLogado) {
-        await browser.close();
-        return registrar('itch', false, `login falhou no itch.io para ${acao}`);
-      }
-
-      if (acao === 'comentar') {
-        await page.goto(`https://itch.io/games/${alvo}`, { waitUntil: 'networkidle2', timeout: 30000 });
-        await page.type('textarea[name="comment"], textarea[placeholder*="comment"], textarea', valor);
-        await page.click('button[type="submit"], input[type="submit"], button:has-text("Comentar"), button:has-text("Comment")');
-        await page.waitForTimeout(3000);
-      } else if (acao === 'curtir') {
-        await page.goto(`https://itch.io/games/${alvo}`, { waitUntil: 'networkidle2', timeout: 30000 });
-        await page.click('button:has-text("Like"), button:has-text("Curtir"), [data-action*="like"], .rate-up');
-        await page.waitForTimeout(3000);
-      } else if (acao === 'seguir') {
-        await page.goto(`https://itch.io/user/${alvo}`, { waitUntil: 'networkidle2', timeout: 30000 });
-        await page.click('button:has-text("Follow"), button:has-text("Seguir"), [data-action*="follow"]');
-        await page.waitForTimeout(3000);
-      } else {
-        await browser.close();
-        return registrar('itch', false, `acao desconhecida: ${acao}`);
-      }
-
-      await browser.close();
-      return registrar('itch', true, `${acao} realizado via Puppeteer para ${alvo}`);
-    } catch (e) {
-      return registrar('itch', false, `puppeteer falhou: ${e.message.slice(0, 100)}`);
-    }
-  }
-
-  return registrar('itch', false, `nenhum metodo disponível para ${acao} no itch.io`);
+async function interagirItch(acao, alvo) {
+  const pedido = String(acao == null ? '' : acao).trim();
+  const reconhecida = ACOES_SOCIAIS_ITCH.includes(pedido);
+  return registrar('itch', false,
+    'interação social no itch.io INDISPONÍVEL: a API oficial não tem ' + ACOES_SOCIAIS_ITCH.join('/') +
+    ' e este projeto não usa senha principal' +
+    (reconhecida ? ' (pedido: ' + pedido + ')' : (pedido ? ' (pedido desconhecido: ' + pedido + ')' : '')));
 }
+
 
 // 📺 YOUTUBE — comentar em vídeo (OAuth do dono via workflow do site)
 // Como os segredos OAuth estão no repo site, usa o disparo de workflow para

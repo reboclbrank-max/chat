@@ -90,10 +90,12 @@ ok('não há gatilho pull_request_target e o orçamento de escrita é explícito
   // mesclador.yml entra no orçamento por decisão explícita (degrau 3, 05/11): é o ÚNICO
   // workflow autorizado a mexer em main, e só mesclando PR com barreira verde, só em
   // docs/ e posts/, e com reversão automática. Os demais seguem proibidos de tocar main.
-  // metricas-marketing.yml entra no orçamento de `contents: write` porque empurra um RAMO
-  // com posts/marketing/metricas-resumo.json (schedule 0 12 * * *). Ele não toca a main:
-  // publicar o resumo é merge revisado, como todo o resto.
-  const escreveConteudo = new Set(['coleta-email.yml', 'dossie-preparo-controlado.yml', 'email.yml', 'evolucao.yml', 'ferramentas.yml', 'mesclador.yml', 'metricas-marketing.yml', 'navegador-publico.yml', 'reforco-dossie-controlado.yml', 'teste-email.yml', 'vigia.yml']);
+  // metricas-marketing.yml saiu de vez (10/12): o resumo que ele gerava não era lido por
+  // dashboard nenhum, a pasta de origem posts/publicados/ está vazia e o job diário só
+  // conseguiria escrever zeros — com contents: write. Agora o resumo é gerado sob demanda
+  // (`node tools/gerar-metricas-marketing.js`) e, se voltar a ser agendado, tem de entrar
+  // por merge revisado, não por push.
+  const escreveConteudo = new Set(['coleta-email.yml', 'dossie-preparo-controlado.yml', 'email.yml', 'evolucao.yml', 'ferramentas.yml', 'mesclador.yml', 'navegador-publico.yml', 'reforco-dossie-controlado.yml', 'teste-email.yml', 'vigia.yml']);
   // mesclador.yml entrou no orçamento de `actions: write` em 06/11, por necessidade medida:
   // merge feito com o GITHUB_TOKEN do robô não gera evento de push, então a barreira não roda
   // na main depois dele (medido: o merge [mesclador] 6cec24c20d não tinha execução nenhuma).

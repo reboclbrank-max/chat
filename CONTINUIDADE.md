@@ -2060,3 +2060,45 @@ continua declarado, e a auditoria ganhou a trava que faltava: qualquer `git push
 depende de merge. O guarda novo da casca compara textos do `sw.js` e da continuidade — não abre
 navegador, não prova Cache Storage real. E nenhum dos dois pontos acima diz nada sobre a senha de
 aplicativo do Bluesky, que continua exposta e sem substituta.
+
+### Métricas e itch.io: as duas entregas incompletas, resolvidas (10/12)
+
+**Métricas — o agendamento saiu; o resumo passa a ser gerado sob demanda.** Medido antes de
+decidir: o `posts/marketing/metricas-resumo.json` commitado tem `total: 0` (gerado em 11/11), a
+pasta de origem `posts/publicados/` está **vazia**, e **nenhum dashboard lê esse arquivo** —
+`dashboard.html` sonda `../publicados/` com `OPTIONS` e `dashboard-avancado.html` é estático. O
+job diário, portanto, só produziria zeros, de forma recorrente, com `contents: write`. Ele foi
+**removido**. Comportamento final: o resumo é um arquivo versionado, atualizado quando alguém
+roda `node tools/gerar-metricas-marketing.js`, e o merge do resultado é decisão revisada.
+
+**O caminho automatizado seguro existe, mas está bloqueado hoje — e por dois motivos medidos.**
+O desenho correto é: gerar → empurrar **ramo** → abrir PR → barrreira `testes` → merge (o
+mesclador aceita `posts/**` + `.json`, 1 arquivo, dentro da faixa). O bloqueio: PR aberta pelo
+`GITHUB_TOKEN` **não dispara workflow**, então a barreira obrigatória nunca reportaria naquele
+head e a PR ficaria impossível de mergear; destravar exigiria um PAT dentro de um workflow —
+autorização que não existe e que eu não tomaria sozinho. Impacto atual: **o dashboard não mostra
+métricas agregadas**; elas existem só quando geradas à mão. Isso é limitação declarada, não um
+número inventado.
+
+**itch.io — o que é possível, o que não é, e o que foi corrigido.** A API server-side oficial
+(api.itch.io) expõe credenciais, perfil, jogos, uploads, download keys, purchases e coleções:
+**não tem comentar, curtir nem seguir**. O único caminho teórico seria automação de navegador
+entrando com a senha principal da conta — recusado, porque o projeto não guarda essa senha e não
+deve. Comportamento final: `interagirItch` **declara indisponibilidade** com o motivo, sem rede,
+sem credencial e sem fingir tentativa; `ITCH_LOGIN`/`ITCH_SENHA` saíram do cofre.
+
+**O que passou a funcionar de verdade:** `enviarBuildItchButler` agora autentica pelo caminho
+oficial do butler — a **mesma chave de API que já existe** (`ITCH_API_KEYS`) vai no **ambiente**
+do processo filho (`BUTLER_API_KEY`), nunca em argumento de linha de comando e nunca em senha; a
+chave é redigida de qualquer mensagem registrada. Recusas claras para: sem chave, pasta
+inexistente, `butler` não instalado. **Limite real:** o `butler` não está instalado nos runners
+do repositório, então o envio continua indisponível no CI até alguém instalar o binário — isso
+está dito, não maquiado.
+
+**Achado de brinde, com risco real:** `tools/redes-sociais.js` tinha **oito funções duplicadas**.
+Sete eram cópias idênticas; a oitava era `interagirItch`, e a **cópia perigosa (com puppeteer e
+login por senha) era a que valia**, porque em JavaScript a última declaração vence. Ou seja: a
+versão declarada indisponível teria sido silenciosamente ignorada. As duplicatas foram removidas
+(as idênticas sem mudança de comportamento; a perigosa, substituída pela declarada), o arquivo
+perdeu 421 linhas, e o teste novo `tools/testes/itch-disponibilidade.js` (10/10) falha se
+duplicata, puppeteer, login por formulário, chave em argumento ou chave em mensagem voltarem.
