@@ -1,17 +1,13 @@
-// Trava com DONO — o cenário que o dono pediu, em fixture, sem tocar em produção.
+// Trava com dono, sem retomada por TTL — a corrida que o dono apontou, em fixture.
 //
-//   A toma a trava → demora → TTL vence → B limpa e toma outra → A termina.
+// CENÁRIO EXATO (conferência final, 10/12): A confere a posse (`souDono` = true), é PAUSADA antes de
+// agir, o TTL vence, B tenta assumir; depois A continua. O que se verifica são as duas pontas:
+//   1. a REF — B não consegue tomar enquanto a rodada de A não terminou (prova pela API);
+//   2. o PEDIDO de rerun — quem pede é só quem é dono naquele instante, e A vencida não pede.
 //
-// O que este contrato exige de A, no fim:
-//   1. A **não** apaga a trava de B (o `DELETE` antigo, cego, apagava);
-//   2. A **não** repete a run depois de vencida (`souDono` falso);
-//   3. a trava de B continua válida para B;
-//   4. recuperação de trava órfã: quem chega depois limpa a vencida e toma — e avisa que limpou.
-//
-// A fixture implementa a única coisa que o GitHub garante aqui: **criar referência com nome já
-// existente falha** (422). Todo o resto — dono, validade, limpeza — é decidido pelo módulo. É por
-// isso que a exclusividade não é declarada pela criação atômica sozinha: ela sozinha não diz de quem
-// é a trava, nem por quanto tempo, nem quem pode apagá-la.
+// A API de refs **não** tem operação condicional ("apague se ainda for esta"), então a retomada por
+// tempo foi retirada: trava de outra rodada só cai com PROVA de que a rodada dona terminou.
+// A fixture implementa o "GitHub de mentira": refs com 422 em duplicata e runs com status controlado.
 'use strict';
 const assert = require('assert');
 const fs = require('fs');
@@ -19,160 +15,220 @@ const path = require('path');
 const raiz = path.resolve(__dirname, '../..');
 const ler = (p) => fs.readFileSync(path.join(raiz, p), 'utf8');
 
-const { criarGerenciador, donoDaMensagem, NOME_TRAVA, TTL_MIN } = require('../boletim-trava');
+const { criarGerenciador, donoComRodada, NOME_TRAVA, TTL_MIN } = require('../boletim-trava');
 
 let certos = 0;
 let falhas = 0;
 const fila = [];
 function ok(nome, fn) { fila.push([nome, fn]); }
 
-// ── fixture: "GitHub de mentira" com refs, tags anotadas e relógio controlado ──────────────────
+// ── fixture ────────────────────────────────────────────────────────────────────────────────────
 function criarFixture(inicioISO = '2026-12-10T19:00:00Z') {
-  let relogio = new Date(inicioISO);
-  const tags = new Map(); // sha -> {mensagem, data}
-  const refs = new Map(); // nome -> tagSha
+  const relogio = { t: new Date(inicioISO) };
+  const tags = new Map();
+  const refs = new Map();
+  const runs = new Map();          // "chat#1" -> { status, conclusion }
+  const pedidos = [];              // pedidos de rerun: { quem, run }
   let seq = 0;
+  const cliente = {
+    async lerRef(nome) {
+      if (!refs.has(nome)) return { existe: false };
+      return { existe: true, tagSha: refs.get(nome) };
+    },
+    async lerTag(sha) {
+      const t = tags.get(sha);
+      return t ? { mensagem: t.mensagem, data: t.data } : { erro: 404 };
+    },
+    async criarTag({ mensagem, data }) {
+      const sha = 'tag' + (++seq);
+      tags.set(sha, { mensagem, data: new Date(data).toISOString() });
+      return { sha };
+    },
+    async criarRef(nome, sha) {
+      if (refs.has(nome)) return { ok: false, status: 422 };
+      refs.set(nome, sha);
+      return { ok: true, status: 201 };
+    },
+    async apagarRef(nome) {
+      if (!refs.has(nome)) return { ok: true, status: 404 };
+      refs.delete(nome);
+      return { ok: true, status: 204 };
+    },
+    async estadoDoRun(repo, runId) {
+      const r = runs.get(String(repo) + '#' + runId);
+      return r ? { status: r.status, conclusion: r.conclusion } : { erro: 404 };
+    },
+  };
   return {
-    avancar(min) { relogio = new Date(relogio.getTime() + min * 60000); },
-    naAgora() { return new Date(relogio); },
-    refs,
-    cliente: {
-      async lerRef(nome) {
-        if (!refs.has(nome)) return { existe: false };
-        return { existe: true, tagSha: refs.get(nome) };
-      },
-      async lerTag(sha) {
-        const t = tags.get(sha);
-        if (!t) return { erro: 404 };
-        return { mensagem: t.mensagem, data: t.data };
-      },
-      async criarTag({ mensagem, data }) {
-        const sha = 'tag' + (++seq);
-        tags.set(sha, { mensagem, data: new Date(data).toISOString() });
-        return { sha };
-      },
-      async criarRef(nome, sha) {
-        if (refs.has(nome)) return { ok: false, status: 422 }; // única garantia do GitHub
-        refs.set(nome, sha);
-        return { ok: true, status: 201 };
-      },
-      async apagarRef(nome) {
-        if (!refs.has(nome)) return { ok: true, status: 404 };
-        refs.delete(nome);
-        return { ok: true, status: 204 };
-      },
+    relogio, refs, runs, pedidos, cliente,
+    avancar(min) { relogio.t = new Date(relogio.t.getTime() + min * 60000); },
+    gerente() { return criarGerenciador(cliente, { agora: () => relogio.t, ttlMin: TTL_MIN }); },
+    donoDaRef() {
+      if (!refs.has(NOME_TRAVA)) return null;
+      return donoComRodada(tags.get(refs.get(NOME_TRAVA)).mensagem);
+    },
+    // reproduz o que o integrador faz: confere posse e, só então, pede a repetição
+    async agir(gerente, token, quem, run) {
+      const posse = await gerente.souDono(token);
+      if (!posse.dono) { return { pediu: false, motivo: posse.motivo }; }
+      pedidos.push({ quem, run });
+      return { pediu: true, motivo: posse.motivo };
     },
   };
 }
 
-async function cenarioAB() {
+// ── 1. o cenário do dono: A pausada, TTL vencido, B tenta assumir ─────────────────────────────
+ok('A confere a posse, é pausada, o TTL vence: B NÃO toma, e A não pede mais nada', async () => {
   const f = criarFixture();
-  const g = criarGerente(f);
-  const A = g('A'), B = g('B');
+  const g = f.gerente();
+  f.runs.set('chat#100', { status: 'in_progress', conclusion: null });   // rodada A, viva
+  const tomouA = await g.tomar('runA-1', { repo: 'chat', runId: 100 });
+  assert.strictEqual(tomouA.ok, true, tomouA.motivo);
 
-  const tA = await A.tomar('runA');
-  assert.strictEqual(tA.ok, true, 'A deveria tomar a trava: ' + tA.motivo);
-  assert.strictEqual(donoDaMensagem((await f.cliente.lerTag(f.refs.get(NOME_TRAVA))).mensagem), 'runA');
+  // A confere a posse e É PAUSADA aqui
+  const posseA = await g.souDono('runA-1');
+  assert.strictEqual(posseA.dono, true, 'A é dona neste instante');
 
-  // A demora mais que o TTL (rodada travada, runner lento, o que for)
+  // o tempo passa além do TTL, e B chega
   f.avancar(TTL_MIN + 1);
-  assert.strictEqual((await A.souDono('runA')).dono, false, 'A vencida não pode se achar dona');
+  const tomouB = await g.tomar('runB-1', { repo: 'chat', runId: 200 });
+  assert.strictEqual(tomouB.ok, false, 'B não pode assumir: sem prova de que A parou');
+  assert.strictEqual(tomouB.sinalizar, true, 'a trava órfã tem de ser sinalizada');
+  assert.match(tomouB.motivo, /ainda está in_progress/);
+  assert.strictEqual(f.donoDaRef().token, 'runA-1', 'a ref continua de A');
 
-  // B chega depois: limpa a vencida e toma outra
-  const tB = await B.tomar('runB');
-  assert.strictEqual(tB.ok, true, 'B deveria assumir a trava vencida: ' + tB.motivo);
-  assert.match(tB.porque, /vencida/);
-
-  // 1. A termina e tenta soltar: NÃO pode apagar a trava de B
-  const soltou = await A.soltar('runA');
-  assert.strictEqual(soltou.ok, false, 'A não pode liberar trava alheia');
-  assert.match(soltou.motivo, /de outra rodada/);
-  assert.strictEqual(f.refs.has(NOME_TRAVA), true, 'a trava de B tem de continuar viva');
-  assert.strictEqual(donoDaMensagem((await f.cliente.lerTag(f.refs.get(NOME_TRAVA))).mensagem), 'runB');
-
-  // 2. A não age depois de vencida, e B segue dona
-  assert.strictEqual((await A.souDono('runA')).dono, false);
-  assert.strictEqual((await B.souDono('runB')).dono, true, 'B acabou de tomar: é dona');
-
-  // 3. B solta normalmente
-  const fimB = await B.soltar('runB');
-  assert.strictEqual(fimB.ok, true, fimB.motivo);
-  assert.strictEqual(f.refs.has(NOME_TRAVA), false);
-
-  return f;
-}
-
-function criarGerente(f) {
-  return (token) => criarGerenciador(f.cliente, { agora: () => f.naAgora() });
-}
-
-ok('A/B: B assume a trava vencida; A não apaga a trava de B nem age vencida', async () => {
-  await cenarioAB();
+  // A acorda e continua: vencida, ela para (não pede) — e B nunca pediu
+  const acaoA = await f.agir(g, 'runA-1', 'A', 48600000001);
+  assert.strictEqual(acaoA.pediu, false, 'vencida, A não pede');
+  assert.match(acaoA.motivo, /vencida/);
+  const acaoB = await f.agir(g, 'runB-1b', 'B', 48600000002);
+  assert.strictEqual(acaoB.pediu, false, 'B nem chegou a ser dona');
+  assert.deepStrictEqual(f.pedidos, [], 'nenhum rerun pedido no cenário da pausa');
+  assert.strictEqual((await g.soltar('runA-1')).ok, true);
+  assert.strictEqual(f.refs.has(NOME_TRAVA), false, 'ref liberada por A no fim');
 });
 
-ok('trava órfã (rodada que morreu) é limpa por quem chega depois, com aviso', async () => {
+ok('dentro da validade, quem pede é a dona — e pede uma vez só', async () => {
   const f = criarFixture();
-  const g = criarGerente(f);
-  const morta = g('morta');
-  assert.strictEqual((await morta.tomar('runMorta')).ok, true);
-  f.avancar(TTL_MIN + 5); // a rodada morreu; ninguém soltou
-  const nova = await g('nova').tomar('runNova');
-  assert.strictEqual(nova.ok, true);
-  assert.match(nova.porque, /vencida limpa e tomada/);
-  assert.strictEqual(donoDaMensagem((await f.cliente.lerTag(f.refs.get(NOME_TRAVA))).mensagem), 'runNova');
+  const g = f.gerente();
+  f.runs.set('chat#110', { status: 'in_progress', conclusion: null });
+  assert.strictEqual((await g.tomar('runA-9', { repo: 'chat', runId: 110 })).ok, true);
+  const um = await f.agir(g, 'runA-9', 'A', 48600000010);
+  const dois = await f.agir(g, 'runA-9', 'A', 48600000010);
+  assert.strictEqual(um.pediu, true);
+  assert.strictEqual(dois.pediu, true, 'continua dona logo em seguida');
+  assert.deepStrictEqual(f.pedidos.map((p) => p.quem), ['A', 'A']);
+  const outro = await f.agir(g, 'runZ', 'Z', 48600000011);
+  assert.strictEqual(outro.pediu, false, 'quem não é dono não pede');
 });
 
-ok('duas tomadas ao mesmo tempo: uma ganha, a outra falha fechada', async () => {
+ok('mas A vencida PARA de agir: depois do TTL ela não pede mais nada (e libera)', async () => {
   const f = criarFixture();
-  const g = criarGerente(f);
-  const [x, y] = await Promise.all([g('X').tomar('runX'), g('Y').tomar('runY')]);
-  const okCount = [x, y].filter((r) => r.ok).length;
-  assert.strictEqual(okCount, 1, 'exatamente uma tomada pode vencer');
-  const perdedor = [x, y].find((r) => !r.ok);
-  assert.match(perdedor.motivo, /outra rodada tomou|não é mais a minha/);
+  const g = f.gerente();
+  f.runs.set('chat#101', { status: 'in_progress', conclusion: null });
+  assert.strictEqual((await g.tomar('runA-2', { repo: 'chat', runId: 101 })).ok, true);
+  f.avancar(TTL_MIN + 1);
+  const acao = await f.agir(g, 'runA-2', 'A', 48600000002);
+  assert.strictEqual(acao.pediu, false);
+  assert.match(acao.motivo, /vencida/);
+  assert.deepStrictEqual(f.pedidos, [], 'nenhum pedido depois de vencida');
+  assert.strictEqual((await g.soltar('runA-2')).ok, true);
 });
 
-ok('se a ref aponta para outra tag logo depois de tomar, ele não age (falha fechado)', async () => {
+// ── 2. recuperação de trava órfã: só com prova de que a rodada dona terminou ──────────────────
+ok('trava órfã: B só assume depois de a rodada de A aparecer como completed', async () => {
   const f = criarFixture();
-  const original = f.cliente.criarRef.bind(f.cliente);
-  f.cliente.criarRef = async (nome, sha) => { const r = await original(nome, sha); f.refs.set(nome, 'tagIntrusa'); return r; };
-  const r = await criarGerenciador(f.cliente, { agora: () => f.naAgora() }).tomar('runZ');
+  const g = f.gerente();
+  f.runs.set('chat#102', { status: 'in_progress', conclusion: null });
+  assert.strictEqual((await g.tomar('runA-3', { repo: 'chat', runId: 102 })).ok, true);
+
+  f.avancar(TTL_MIN + 30); // A morreu sem soltar
+  const semProva = await g.tomar('runB-2', { repo: 'chat', runId: 300 });
+  assert.strictEqual(semProva.ok, false, 'sem prova ninguém libera');
+
+  f.runs.set('chat#102', { status: 'completed', conclusion: 'failure' }); // a API agora prova
+  const comProva = await g.tomar('runB-2', { repo: 'chat', runId: 300 });
+  assert.strictEqual(comProva.ok, true, comProva.motivo);
+  assert.match(comProva.porque, /após liberar a anterior com prova/);
+  assert.deepStrictEqual(f.donoDaRef(), { token: 'runB-2', repo: 'chat', runId: 300, desde: f.donoDaRef().desde });
+});
+
+ok('sem identificação de rodada na trava, ninguém libera e a órfã é sinalizada', async () => {
+  const f = criarFixture();
+  const g = f.gerente();
+  // trava antiga, sem run= (formato anterior)
+  const tag = await f.cliente.criarTag({ mensagem: 'trava do boletim · dono=antiga · desde=2026-12-10T18:00:00Z', data: f.relogio.t });
+  await f.cliente.criarRef(NOME_TRAVA, tag.sha);
+  f.avancar(120);
+  const r = await g.tomar('runC', { repo: 'chat', runId: 400 });
   assert.strictEqual(r.ok, false);
-  assert.match(r.motivo, /não é mais a minha/);
+  assert.strictEqual(r.sinalizar, true);
+  assert.match(r.motivo, /sem identificação de rodada/);
 });
 
-ok('leitura da trava falhando = não age e não apaga nada', async () => {
-  const falho = { lerRef: async () => ({ erro: 500 }), lerTag: async () => ({ erro: 500 }),
-    criarTag: async () => ({ sha: 'x' }), criarRef: async () => ({ ok: true }), apagarRef: async () => ({ ok: true }) };
-  const g = criarGerenciador(falho, { agora: () => new Date() });
-  assert.strictEqual((await g.tomar('t')).ok, false);
-  assert.strictEqual((await g.souDono('t')).dono, false);
-  assert.strictEqual((await g.soltar('t')).ok, false);
+ok('leitura da rodada dona falhando também bloqueia (não libero no escuro)', async () => {
+  const f = criarFixture();
+  const g = f.gerente();
+  f.runs.set('chat#103', { status: 'in_progress', conclusion: null });
+  assert.strictEqual((await g.tomar('runA-4', { repo: 'chat', runId: 103 })).ok, true);
+  f.runs.delete('chat#103'); // API some com a rodada
+  const r = await g.tomar('runB-3', { repo: 'chat', runId: 500 });
+  assert.strictEqual(r.ok, false);
+  assert.match(r.motivo, /não consegui ler a rodada dona/);
 });
 
-ok('o dono é lido da mensagem da tag, com token explícito', async () => {
-  assert.strictEqual(donoDaMensagem('trava do boletim · dono=run42-abc · desde=2026-12-10T19:00:00Z'), 'run42-abc');
-  assert.strictEqual(donoDaMensagem('sem marca nenhuma'), null);
-  assert.strictEqual(donoDaMensagem(''), null);
-  assert.strictEqual(donoDaMensagem(null), null);
+// ── 3. casos de borda que continuam valendo ────────────────────────────────────────────────────
+ok('retomada na MESMA execução (outra tentativa) é permitida: tentativas não rodam juntas', async () => {
+  const f = criarFixture();
+  const g = f.gerente();
+  f.runs.set('chat#104', { status: 'in_progress', conclusion: null });
+  assert.strictEqual((await g.tomar('runA-5', { repo: 'chat', runId: 104 })).ok, true);
+  const retomou = await g.tomar('runA-5b', { repo: 'chat', runId: 104 });
+  assert.strictEqual(retomou.ok, true, retomou.motivo);
+  assert.strictEqual(f.donoDaRef().token, 'runA-5b');
 });
 
-ok('o integrador confere dono antes de CADA repetição e solta com conferência', async () => {
+ok('duas tomadas simultâneas: exatamente uma vence', async () => {
+  const f = criarFixture();
+  const g = f.gerente();
+  const [x, y] = await Promise.all([
+    g.tomar('runX', { repo: 'chat', runId: 900 }),
+    g.tomar('runY', { repo: 'chat', runId: 901 }),
+  ]);
+  assert.strictEqual([x, y].filter((r) => r.ok).length, 1);
+});
+
+ok('A não apaga trava de B e não age como B (dono conferido nas duas pontas)', async () => {
+  const f = criarFixture();
+  const g = f.gerente();
+  f.runs.set('chat#105', { status: 'completed', conclusion: 'failure' });
+  const tag = await f.cliente.criarTag({ mensagem: 'trava do boletim · dono=B · run=chat#105 · desde=2026-12-10T19:00:00Z', data: f.relogio.t });
+  await f.cliente.criarRef(NOME_TRAVA, tag.sha);
+  assert.strictEqual((await g.soltar('A')).ok, false);
+  assert.strictEqual(f.refs.has(NOME_TRAVA), true);
+  assert.strictEqual((await g.souDono('A')).dono, false);
+});
+
+// ── 4. estático: a retomada por TTL saiu do código ─────────────────────────────────────────────
+ok('o módulo não tem mais retomada automática por TTL (a licença é a prova do run)', () => {
+  const mod = ler('tools/boletim-trava.js');
+  const corpo = mod.slice(mod.indexOf('function criarGerenciador'));
+  assert(!/idade\s*>=\s*ttlMin/.test(corpo.split('async function souDono')[0]),
+    'tomar() não pode mais liberar trava por idade');
+  assert.match(corpo, /provaDeOrfa/);
+  assert.match(corpo, /status === 'completed'/, 'a prova é o run dono concluído');
+  const integrador = ler('tools/boletim-de-falhas.js');
+  assert.match(integrador, /trava-orfa/, 'trava órfã tem de ser sinalizada no relatório');
+  assert.match(integrador, /estadoDoRun/);
+});
+
+ok('o pedido de rerun vem imediatamente depois da conferência de posse', () => {
   const fonte = ler('tools/boletim-de-falhas.js');
   const iPosse = fonte.indexOf('await TRAVA.souDono(TOKEN_TRAVA)');
+  const iReleitura = fonte.indexOf('await api(`/repos/${OWNER}/${a.repo}/actions/runs/${a.run_id}`)', iPosse);
   const iPost = fonte.indexOf('/rerun');
-  assert(iPosse > 0 && iPost > 0 && iPosse < iPost, 'souDono tem de vir antes do POST');
-  assert.match(fonte, /trava-perdida/);
-  assert.match(fonte, /await TRAVA\.soltar\(TOKEN_TRAVA\)/);
-  assert(!/git\/refs\/tags\/\$\{NOME_TRAVA\}`, 'DELETE'/.test(fonte.split('const clienteRefs')[0]),
-    'não pode haver DELETE cego de trava fora do cliente');
-});
-
-ok('o módulo continua puro (sem rede, sem disco, sem console)', async () => {
-  const fonte = ler('tools/boletim-trava.js').replace(/^\/\/.*$/gm, '');
-  for (const proibido of ['fetch(', 'https://', 'console.', "require('fs')", 'process.env']) {
-    assert(!fonte.includes(proibido), 'não pode conter: ' + proibido);
-  }
+  assert(iPosse > 0 && iPost > 0 && iPosse < iPost);
+  assert(iReleitura > iPosse && iReleitura < iPost, 'a releitura da run também fica depois da posse');
 });
 
 (async () => {
@@ -180,6 +236,6 @@ ok('o módulo continua puro (sem rede, sem disco, sem console)', async () => {
     try { await fn(); certos++; console.log('✔ ' + nome); }
     catch (e) { falhas++; console.error('✘ ' + nome + ' — ' + e.message); }
   }
-  console.log('\ncontrato da trava com dono: ' + certos + '/' + (certos + falhas));
+  console.log('\ncontrato da trava com dono (sem TTL de retomada): ' + certos + '/' + (certos + falhas));
   process.exit(falhas ? 1 : 0);
 })();

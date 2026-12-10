@@ -104,7 +104,7 @@ ok('o boletim usa a identidade (não `GITHUB_ACTIONS` cru) e a trava antes do PO
   assert.match(fonte, /const CONTEXTO = contextoPermitido\(process\.env\)/);
   assert(!/process\.env\.GITHUB_ACTIONS === 'true'/.test(fonte), 'a decisão não pode ficar solta no arquivo');
   assert.match(fonte, /if \(!CONTEXTO\.permitido\)/);
-  const iTrava = fonte.indexOf('trava = await TRAVA.tomar(TOKEN_TRAVA)');
+  const iTrava = fonte.indexOf('trava = await TRAVA.tomar(TOKEN_TRAVA, NOSSA_RODADA)');
   const iPost = fonte.indexOf('/rerun');
   assert(iTrava > 0 && iPost > 0 && iTrava < iPost, 'a trava vem antes do POST de repetição');
   assert.match(fonte, /if \(!trava\.ok\)/, 'fail closed: sem trava, não age');
@@ -119,7 +119,8 @@ ok('a trava é referência de nome FIXO (atômica), com tag anotada, dono e TTL'
   assert.match(fonte, /return \{ ok: r\.status === 201, status: r\.status \}/, 'conflito (422) significa que outra rodada ganhou');
   assert.match(fonte, /git\/tags`, 'POST'/, 'a tag anotada é criada pelo cliente do boletim');
   const mod = ler('tools/boletim-trava.js');
-  assert.match(mod, /mensagem: marcarDono\(token, agora\(\)\)/, 'a tag carrega o dono (token da rodada)');
+  assert.match(mod, /mensagem: marcarDono\(token, agora\(\), info\)/, 'a tag carrega o dono e a rodada dona');
+  assert.match(mod, /run=' \+ \(rodada\.repo/, 'a rodada vai identificada (repo#id) — é a base da prova de orfandade');
   assert.match(mod, /const idade = idadeMinutos\(e\.criadaEm, agora\(\)\)/, 'dono só vale enquanto não vence');
   assert.strictEqual(NOME_TRAVA, 'trava-boletim');
   assert(TTL_MIN > 0 && TTL_MIN <= 60, 'TTL tem de ser curto e existir: ' + TTL_MIN);
