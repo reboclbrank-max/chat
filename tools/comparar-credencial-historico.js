@@ -10,7 +10,8 @@
 //
 // Regras de saída (contrato):
 //   (1) nunca imprime o valor, nem parte dele, nem hash, nem prefixo;
-//   (2) imprime só o nome da variável, um sim/não e a quantidade de objetos com ocorrência;
+//   (2) imprime só o nome da variável, um sim/não e a quantidade de objetos com ocorrência
+//       (nem identificador de objeto: o log fica sem qualquer impressão digital do conteúdo);
 //   (3) confere a própria saída contra o valor antes de gravar e, se algo vazou, não grava;
 //   (4) código de saída 0 por padrão (é informativo). Com `--falhar`, sai 3 quando acha.
 //
@@ -63,9 +64,9 @@ function contarOcorrencias(buffer, agulha) {
 }
 
 function relatorio(nome, resultado) {
-  const p = resultado.objetos;
-  return '- ' + nome + ': aparece no histórico? ' + (p.length ? 'SIM' : 'não') +
-    (p.length ? ' (' + p.length + ' objeto(s); ex.: ' + p.slice(0, 3).join(', ') + ')' : '') +
+  const quantos = resultado.objetos.length;
+  return '- ' + nome + ': aparece no histórico? ' + (quantos ? 'SIM' : 'não') +
+    (quantos ? ' (' + quantos + ' objeto(s))' : '') +
     ' · objetos varridos: ' + resultado.varridos;
 }
 

@@ -40,7 +40,10 @@ jobs:
       - name: Comparar credenciais do job com o histórico (sem revelar valores)
         # Fora de pull_request: em PR de colaborador o arquivo do workflow vem do próprio PR,
         # então nenhum passo novo que segure segredo entra nesse caminho.
-        if: github.event_name != 'pull_request'
+        # Duas condições: (a) fora de pull_request — em PR o arquivo do workflow vem do PR;
+        # (b) exatamente no ref da main — em workflow_dispatch é possível escolher outro ramo,
+        # e aí o workflow e o script viriam do ramo escolhido. Só a main é código revisado.
+        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
         run: node tools/comparar-credencial-historico.js BLUESKY_APPPASS GMAIL_CHAT_PASS
         env:
           BLUESKY_APPPASS: ${{ secrets.BLUESKY_APPPASS }}
