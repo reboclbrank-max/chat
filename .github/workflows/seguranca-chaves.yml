@@ -37,6 +37,14 @@ jobs:
           GITHUB_REPOSITORY: reboclbrank-max/chat
           BLUESKY_APPPASS: ${{ secrets.BLUESKY_APPPASS }}
           GMAIL_CHAT_PASS: ${{ secrets.GMAIL_CHAT_PASS }}
+      - name: Comparar credenciais do job com o histórico (sem revelar valores)
+        # Fora de pull_request: em PR de colaborador o arquivo do workflow vem do próprio PR,
+        # então nenhum passo novo que segure segredo entra nesse caminho.
+        if: github.event_name != 'pull_request'
+        run: node tools/comparar-credencial-historico.js BLUESKY_APPPASS GMAIL_CHAT_PASS
+        env:
+          BLUESKY_APPPASS: ${{ secrets.BLUESKY_APPPASS }}
+          GMAIL_CHAT_PASS: ${{ secrets.GMAIL_CHAT_PASS }}
       - name: Publicar resultado no resumo do job
         if: always()
         run: |
