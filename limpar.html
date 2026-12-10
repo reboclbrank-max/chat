@@ -3645,8 +3645,12 @@ async function maosDaCasa(msg) {
   if (m.startsWith('!salvar-memoria') || m.startsWith('!salvar memoria')) {
     (async () => {
       let localMem = null;
-      try { localMem = JSON.parse(localStorage.getItem('assistente_rebocl_inteligencia_memoria_v1') || 'null'); } catch (e) {}
-      if (!localMem) {
+      let memoriaIlegivel = false;
+      try { localMem = JSON.parse(localStorage.getItem('assistente_rebocl_inteligencia_memoria_v1') || 'null'); }
+      catch (e) { memoriaIlegivel = true; }
+      if (memoriaIlegivel) {
+        bolha('bot', '\u26a0\ufe0f A MEM\u00d3RIA LOCAL EST\u00c1 ILEG\u00cdVEL\nO registro guardado neste aparelho n\u00e3o \u00e9 JSON v\u00e1lido, ent\u00e3o n\u00e3o d\u00e1 para saber o que ele continha. Nada foi enviado e nada foi sobrescrito. Salve de novo pela tela de mem\u00f3ria para recriar o registro.', new Date().toISOString(), '\u26a0\ufe0f salvar-memoria');
+      } else if (!localMem) {
         bolha('bot', '⚠️ não há memória local para salvar.', new Date().toISOString(), '⚠️ salvar-memoria');
       } else {
         const r = await window.__memoria_gh_salvar(localMem, 'salvar memória via comando !salvar-memoria');
@@ -3916,12 +3920,22 @@ async function maosDaCasa(msg) {
 
   // Sincronização automática da memória GitHub após ações que alteram estado
   async function __syncMemoriaAutomatica() {
+    let localMem = null;
     try {
-      const localMem = JSON.parse(localStorage.getItem('assistente_rebocl_inteligencia_memoria_v1') || 'null')
-      if (localMem) {
-        await window.__memoria_gh_salvar(localMem, 'sync automática após ação de marketing')
+      localMem = JSON.parse(localStorage.getItem('assistente_rebocl_inteligencia_memoria_v1') || 'null')
+    } catch (e) {
+      bolha('bot', '\u26a0\ufe0f SINCRONIZA\u00c7\u00c3O AUTOM\u00c1TICA PARADA\nA mem\u00f3ria local deste aparelho est\u00e1 ileg\u00edvel (JSON inv\u00e1lido). Nada foi enviado e nada foi sobrescrito.', new Date().toISOString(), '\u26a0\ufe0f mem\u00f3ria');
+      return;
+    }
+    if (!localMem) return;
+    try {
+      const r = await window.__memoria_gh_salvar(localMem, 'sync autom\u00e1tica ap\u00f3s a\u00e7\u00e3o de marketing')
+      if (r && r.ok === false) {
+        bolha('bot', '\u26a0\ufe0f A mem\u00f3ria local N\u00c3O subiu para o GitHub: ' + (r.motivo || r.erro || 'motivo n\u00e3o informado') + '. A c\u00f3pia deste aparelho continua intacta.', new Date().toISOString(), '\u26a0\ufe0f mem\u00f3ria');
       }
-    } catch (e) {}
+    } catch (e) {
+      bolha('bot', '\u26a0\ufe0f A sincroniza\u00e7\u00e3o autom\u00e1tica da mem\u00f3ria falhou. Nada foi apagado: a c\u00f3pia deste aparelho continua intacta e !salvar-memoria tenta de novo.', new Date().toISOString(), '\u26a0\ufe0f mem\u00f3ria');
+    }
   }
 
   // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━

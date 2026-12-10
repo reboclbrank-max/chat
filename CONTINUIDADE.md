@@ -2004,3 +2004,31 @@ Registro do cache PWA desta mudança: `rebocl-chat-v107` em `sw.js` e nas quatro
 ### Casca v111 (09/12)
 
 Service worker `rebocl-chat-v111`: CASCA recebe os320 ativos `*-browser.js` que o index passou a citar (citas de `tools/` corrigidas); comentários do worker e CACHE sincronizados.
+
+### Correção das duas falhas silenciosas do bloco de memória (09/12)
+
+O `+2` que o PR #119 tinha aberto em `index.html` **não foi tolerado**: os dois `catch`
+vazios novos ganharam comportamento próprio, então o **teto de falha silenciosa volta a 169**
+(exatamente o do `main`: `index.html` **163**), sem afrouxar nenhum limite.
+
+- **`!salvar-memoria`.** Antes, JSON inválido no registro local virava "não há memória local
+  para salvar" — mentira operacional: o registro existia, só não era legível. Agora a resposta
+  diz que a memória local está ilegível, que **nada foi enviado e nada foi sobrescrito**, e
+  manda recriar o registro pela tela de memória. A exceção deixa de ser descartada em silêncio.
+- **`__syncMemoriaAutomatica`.** Antes, o `catch (e) {}` engolia a falha da sincronização
+  automática, e o retorno de `__memoria_gh_salvar` (`r.ok === false`) era ignorado de qualquer
+  forma. Agora a falha — de leitura ou de gravação — aparece no chat com o motivo informado, e a
+  mensagem garante que **a cópia deste aparelho continua intacta**. Continua sem rede nova: é a
+  mesma chamada que já existia.
+
+**Nada de `e.message` na tela.** O aviso conta *que* falhou, não repassa mensagem de exceção: o contrato de
+interface (`interface-seguranca-fluxo`) proíbe refletir `e.message`, e a primeira versão desta correção
+quebrou 4 asserções por isso — corrigido antes de subir, sem afrouxar a regra.
+
+**O contrato segue sensível.** O caso `PROVA` injeta um `catch` vazio real em `index.html` e a
+asserção por arquivo **falha** como deve (7/7). O teto menor é mais rígido que o anterior, não
+mais frouxo: a cobertura dos dois pontos agora é comportamental, não um número maior.
+
+**Limites.** As duas mensagens são de interface local; não provam ausência de outras falhas
+silenciosas fora do escopo contado (o contador cobre os arquivos de produto listados), não
+substituem uso humano e não prometem entrega ou disponibilidade.

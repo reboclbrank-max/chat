@@ -24,9 +24,9 @@ const VAZIO = /catch\s*(?:\([^)]*\))?\s*\{\s*\}/g;
 // 09/12:169→171 (+2 em index.html) — bloco novo de memória local do assistente
 // (JSON.parse guardado de localStorage); decisão registrada na CONTINUIDADE.
 // A prova de que o detector reage está no caso 'PROVA' lá embaixo.
-const TETO = 171;
+const TETO = 169;
 const TETO_POR_ARQUIVO = {
-  'index.html': 165,
+  'index.html': 163,
   'chat-colecoes-local.js': 2,
   'chat-diagnostico.js': 1,
   'chat-organizacao-local.js': 1,
