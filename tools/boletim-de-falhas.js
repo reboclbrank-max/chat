@@ -52,7 +52,8 @@ async function main() {
     const d = await api(`/repos/${OWNER}/${repo}/actions/runs?per_page=50`);
     if (d.__erro) { semAcesso.push(`${repo} (runs=${d.__erro})`); continue; }
     for (const r of d.workflow_runs || []) {
-      if (r.conclusion === 'failure' && Date.parse(r.created_at) > corte) {
+      // `startup_failure` também é falha da casa (o workflow nem começou) e antes ficava de fora.
+      if (['failure', 'timed_out', 'startup_failure'].includes(r.conclusion) && Date.parse(r.created_at) > corte) {
         // Os PASSOS dizem onde caiu; sem eles a decisão seria chute. Se a leitura falhar, o run
         // entra como "sem-passo-identificado" e não vira ação automática.
         const jobs = await api(`/repos/${OWNER}/${repo}/actions/runs/${r.id}/jobs`);

@@ -48,6 +48,7 @@ const CATEGORIAS = Object.freeze([
   'infra-transitoria', // caiu no checkout/setup: repetir é seguro
   'conteudo-vermelho', // suite/contrato reprovou: precisa de correção de verdade
   'estado-nao-entrou', // gerou estado e não entrou no main (push recusado)
+  'nao-iniciou', // startup_failure: o workflow nem começou (YAML/ação inválida, pin ausente)
   'cancelada', // cancelada por concorrência: não é falha
   'sem-passo-identificado', // leitura de jobs indisponível: não decide no chute
   'nao-falhou' // conclusão diferente de failure
@@ -85,6 +86,17 @@ function decidir(run, jobs) {
     return {
       categoria: 'cancelada', auto: false,
       porque: 'cancelada (quase sempre concorrência): não é defeito e repetir gastaria runner'
+    };
+  }
+  // MEDIDO (10/12/2026): uma execução real voltou `startup_failure` (workflow com `uses:` sem SHA
+  // completo — a casa exige pin) com 0 jobs e caía em `nao-falhou`, ou seja, o boletim a ignorava
+  // em silêncio. Uma execução que NEM COMEÇOU é falha da casa: não se repete (o defeito está no
+  // arquivo), mas precisa aparecer com o que fazer.
+  if (conclusao === 'startup_failure') {
+    return {
+      categoria: 'nao-iniciou', auto: false,
+      porque: 'o workflow não chegou a iniciar (arquivo inválido ou ação sem SHA completo): repetir não muda nada',
+      acao: 'corrigir o arquivo do workflow (pin/SHA completo, YAML) e rodar de novo'
     };
   }
   if (conclusao !== 'failure' && conclusao !== 'timed_out') {

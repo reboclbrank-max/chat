@@ -85,6 +85,20 @@ ok('execução cancelada não é defeito e não consome runner de novo', () => {
   assert.strictEqual(v.auto, false);
 });
 
+ok('startup_failure não é "nao-falhou": execução que nem começou aparecia ignorada', () => {
+  // Caso REAL de 10/12: uma sonda com `uses:` sem SHA completo voltou startup_failure, 0 jobs, e o
+  // classificador dizia "conclusão não é falha" — o boletim ignorava a execução em silêncio.
+  const v = decidir(runFalho({ conclusion: 'startup_failure' }), null);
+  assert.strictEqual(v.categoria, 'nao-iniciou');
+  assert.strictEqual(v.auto, false, 'o defeito está no arquivo: repetir não conserta');
+  assert.match(v.acao, /corrigir o arquivo do workflow/);
+});
+
+ok('o varredor do boletim não deixa startup_failure nem timeout de fora', () => {
+  const fonte = ler('tools/boletim-de-falhas.js');
+  assert.match(fonte, /\['failure', 'timed_out', 'startup_failure'\]\.includes\(r\.conclusion\)/);
+});
+
 ok('execução verde e execução em andamento são "nao-falhou"', () => {
   assert.strictEqual(decidir(runFalho({ conclusion: 'success' }), null).categoria, 'nao-falhou');
   assert.strictEqual(decidir({ conclusion: null, status: 'in_progress' }, null).categoria, 'nao-falhou');
