@@ -331,9 +331,11 @@ async function main() {
     const d = c.diagnostico || {};
     const escalada = precisaDoDono(c)
       ? ` · **precisa do dono** (${rodadas}ª rodada sem desfecho) → ${d.acao || 'decidir'}`
-      : (d.classe === 'resolvida-pelo-agente'
-        ? ' · **fechada pelo próprio boletim**: ' + d.porque
-        : (d.porque ? ` · diagnóstico: ${d.porque}` : ''));
+      : (d.classe === 'superada-pelo-fluxo'
+        ? ' · **superada pelo fluxo** (não é desfecho desta execução): ' + d.porque
+        : (d.classe === 'nao-verificada'
+          ? ' · **não verificada/inacessível**: ' + d.porque
+          : (d.porque ? ` · diagnóstico: ${d.porque}` : '')));
     if (c.situacao === 'desconhecida') return `${base} · resultado **desconhecido** — ${c.porque}${escalada}`;
     return `${base} · ainda sem resultado: ${c.porque}${escalada}`;
   };
@@ -356,7 +358,7 @@ async function main() {
         `${executaveis.length - resolvidos.length - naoResolvidos.length} sem resultado ainda.`
       : (pedidos.length ? pedidos.map(linhaPedido).join('\n') : '- nenhuma — nenhuma falha passou nos dois portões (workflow de validação + nenhum efeito executado)'),
     '',
-    `**Resultado das repetições anteriores (${conferidas.length})${conferidas.filter(precisaDoDono).length ? ' · ' + conferidas.filter(precisaDoDono).length + ' precisa(m) do dono' : ''}${conferidas.filter((c) => c.diagnostico && c.diagnostico.classe === 'explicada').length ? ' · ' + conferidas.filter((c) => c.diagnostico && c.diagnostico.classe === 'explicada').length + ' explicada(s) sem o dono' : ''}${conferidas.filter((c) => c.diagnostico && c.diagnostico.fechar).length ? ' · ' + conferidas.filter((c) => c.diagnostico && c.diagnostico.fechar).length + ' fechada(s) pelo boletim' : ''}:**`,
+    `**Resultado das repetições anteriores (${conferidas.length})${conferidas.filter(precisaDoDono).length ? ' · ' + conferidas.filter(precisaDoDono).length + ' precisa(m) do dono' : ''}${conferidas.filter((c) => c.diagnostico && c.diagnostico.classe === 'explicada').length ? ' · ' + conferidas.filter((c) => c.diagnostico && c.diagnostico.classe === 'explicada').length + ' explicada(s) sem o dono' : ''}${conferidas.filter((c) => c.diagnostico && c.diagnostico.classe === 'nao-verificada').length ? ' · ' + conferidas.filter((c) => c.diagnostico && c.diagnostico.classe === 'nao-verificada').length + ' não verificada(s)' : ''}${conferidas.filter((c) => c.diagnostico && c.diagnostico.classe === 'superada-pelo-fluxo').length ? ' · ' + conferidas.filter((c) => c.diagnostico && c.diagnostico.classe === 'superada-pelo-fluxo').length + ' superada(s) pelo fluxo (não é desfecho)' : ''}:**`,
     conferidas.length ? conferidas.map(linhaConferida).join('\n') : '- nenhuma pendência de rodada anterior',
     '',
     `**PRs abertos (${prs.length}):**`,
