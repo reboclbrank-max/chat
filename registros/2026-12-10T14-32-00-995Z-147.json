@@ -1,0 +1,35 @@
+{
+  "quando": "2026-12-10T14:32:00.995Z",
+  "origem": "ao-vivo",
+  "pr": 147,
+  "sha": "f009952e67568f32f03985a408d57618f5e2ef06",
+  "mesclada": false,
+  "mergeSha": null,
+  "titulo": "vigia observa o boletim diário: sem duplicata, sem ciclo, sem permissão nova",
+  "barreira": "success",
+  "arquivos": [
+    "CONTINUIDADE.md",
+    "tools/email-chat.js",
+    "tools/testes/roda-testes.js",
+    "tools/testes/vigia-boletim.js",
+    "tools/testes/vigia-casa-resiliencia.js",
+    "tools/testes/vigia-recuperacao-fluxo.js",
+    "tools/vigia-boletim.js",
+    "tools/vigia-casa.js",
+    "tools/vigia-estado.js"
+  ],
+  "essenciais": [
+    "tools/email-chat.js",
+    "tools/vigia-boletim.js",
+    "tools/vigia-casa.js",
+    "tools/vigia-estado.js"
+  ],
+  "hoje": {
+    "decidiria": "recusar",
+    "motivo": "fora da faixa: CONTINUIDADE.md, tools/email-chat.js, tools/testes/roda-testes.js…"
+  },
+  "degrau4": {
+    "decidiria": "recusar",
+    "motivo": "fora até da faixa hipotética: tools/email-chat.js, tools/vigia-boletim.js, tools/vigia-casa.js"
+  }
+}
