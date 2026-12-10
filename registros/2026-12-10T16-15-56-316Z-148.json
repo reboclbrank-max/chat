@@ -1,0 +1,25 @@
+{
+  "quando": "2026-12-10T16:15:56.316Z",
+  "origem": "ao-vivo",
+  "pr": 148,
+  "sha": "fcff53585f191045fd36197862c8e31ccfa039d0",
+  "mesclada": false,
+  "mergeSha": null,
+  "titulo": "Boletim de falhas vira ação: classifica, monta dossiê e repete sozinho só o que é seguro",
+  "barreira": "success",
+  "arquivos": [
+    "tools/boletim-acoes.js",
+    "tools/boletim-de-falhas.js",
+    "tools/testes/boletim-acoes.js",
+    "tools/testes/roda-testes.js"
+  ],
+  "essenciais": [],
+  "hoje": {
+    "decidiria": "recusar",
+    "motivo": "fora da faixa: tools/boletim-acoes.js, tools/boletim-de-falhas.js, tools/testes/boletim-acoes.js…"
+  },
+  "degrau4": {
+    "decidiria": "mesclar",
+    "motivo": "só arquivos não essenciais (4)"
+  }
+}
