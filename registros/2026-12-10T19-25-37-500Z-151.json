@@ -1,0 +1,26 @@
+{
+  "quando": "2026-12-10T19:25:37.500Z",
+  "origem": "ao-vivo",
+  "pr": 151,
+  "sha": "5f1165d74f6261a3327ea0ba2a5be9d928b2f944",
+  "mesclada": false,
+  "mergeSha": null,
+  "titulo": "Boletim: identidade do workflow e trava atômica — GITHUB_ACTIONS não é trava",
+  "barreira": "success",
+  "arquivos": [
+    "tools/boletim-de-falhas.js",
+    "tools/boletim-trava.js",
+    "tools/testes/boletim-estado.js",
+    "tools/testes/boletim-trava.js",
+    "tools/testes/roda-testes.js"
+  ],
+  "essenciais": [],
+  "hoje": {
+    "decidiria": "recusar",
+    "motivo": "fora da faixa: tools/boletim-de-falhas.js, tools/boletim-trava.js, tools/testes/boletim-estado.js…"
+  },
+  "degrau4": {
+    "decidiria": "mesclar",
+    "motivo": "só arquivos não essenciais (5)"
+  }
+}
