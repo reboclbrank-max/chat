@@ -1,0 +1,25 @@
+{
+  "quando": "2026-12-10T20:21:06.772Z",
+  "origem": "ao-vivo",
+  "pr": 154,
+  "sha": "8477211d3e3ba836c869f16132f41d5482b6616d",
+  "mesclada": false,
+  "mergeSha": null,
+  "titulo": "Trava: retirada a retomada por TTL; trava alheia só cai com prova de que a rodada dona terminou",
+  "barreira": "success",
+  "arquivos": [
+    "tools/boletim-de-falhas.js",
+    "tools/boletim-trava.js",
+    "tools/testes/boletim-trava-dono.js",
+    "tools/testes/boletim-trava.js"
+  ],
+  "essenciais": [],
+  "hoje": {
+    "decidiria": "recusar",
+    "motivo": "fora da faixa: tools/boletim-de-falhas.js, tools/boletim-trava.js, tools/testes/boletim-trava-dono.js…"
+  },
+  "degrau4": {
+    "decidiria": "mesclar",
+    "motivo": "só arquivos não essenciais (4)"
+  }
+}
