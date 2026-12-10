@@ -1,0 +1,31 @@
+{
+  "quando": "2026-12-10T21:45:59.201Z",
+  "origem": "ao-vivo",
+  "pr": 158,
+  "sha": "9911337c9dd4b90a7457420bf22213223fe3fbbe",
+  "mesclada": true,
+  "mergeSha": "d19dfb45f9f2bc3b4d7cfd7131cb15ff8f1404a9",
+  "titulo": "celular: Workspace sem conteúdo escondido, cabeçalho em 1 linha, compositor legível e horário inteiro",
+  "barreira": "success",
+  "arquivos": [
+    "chat-estilos.css",
+    "console.html",
+    "direto.html",
+    "index.html",
+    "ligar.html",
+    "limpar.html",
+    "tools/testes/roda-testes.js",
+    "tools/testes/tela-celular.js"
+  ],
+  "essenciais": [
+    "index.html"
+  ],
+  "hoje": {
+    "decidiria": "recusar",
+    "motivo": "PR não está aberta"
+  },
+  "degrau4": {
+    "decidiria": "recusar",
+    "motivo": "fora até da faixa hipotética: index.html"
+  }
+}
