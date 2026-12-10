@@ -99,22 +99,24 @@ function avaliarPendencia(pendencia, execucao) {
 }
 
 // ── DIAGNÓSTICO ANTES DO DONO (10/12, correção do dono) ───────────────────────────────────────
-// Escalar era fácil e por isso era preguiçoso: pendência sem desfecho virava "precisa do dono" só
-// porque o tempo passou. Antes de chamar o dono, o próprio boletim olha o que TEM em mãos e separa
-// três coisas que estavam misturadas:
+// Antes de chamar o dono, o boletim olha o que TEM em mãos. As classes são fechadas e cada uma diz
+// exatamente o que se sabe — nunca mais do que isso:
 //
-//   `resolvida-pelo-agente` — o problema deixou de existir (o fluxo voltou a rodar e a execução
-//                             mais recente terminou verde, ou a execução sumiu da API). Fecha sem
-//                             pedir nada a ninguém.
-//   `explicada`             — a causa é conhecida e não depende de decisão do dono (execução ainda
-//                             rodando, API que falhou na leitura, repetição que não chegou a
-//                             rodar). Diz o motivo e o que a próxima rodada fará.
-//   `precisa-do-dono`       — só aqui o item vai para o dono, e com a ação nomeada: a causa
-//                             depende dele (execução cancelada por alguém, segredo/permissão que
-//                             faltou, execução presa que ninguém destrava).
+//   `nao-verificada`      — a execução não foi encontrada ou não pôde ser lida pela API. Isso NÃO é
+//                           desfecho: "não achei" não é "resolvido". O item continua pendente,
+//                           marcado como inacessível, até aparecer evidência.
+//   `superada-pelo-fluxo` — o fluxo voltou a rodar e a execução mais recente terminou verde. Isso
+//                           prova que o FLUXO funciona; NÃO é o desfecho da execução que falhou —
+//                           ela continua não verificada, e a frase diz isso com essas palavras.
+//   `explicada`           — causa conhecida e sem decisão do dono: ainda rodando, ou a repetição
+//                           pedida não chegou a subir (o boletim repete ele mesmo).
+//   `precisa-do-dono`     — SÓ com ação concreta que o agente não pode executar: provisionar
+//                           segredo/permissão (o boletim não lê segredo), cancelar execução presa
+//                           (o boletim não cancela nada), autorizar repetição de execução
+//                           cancelada (repetir sozinho desfaria decisão de quem cancelou).
 //
-// O QUE ELE NÃO FAZ: não inventa causa. Se a evidência não chega, o item fica `explicada` com
-// "não sei" escrito — nunca vira tarefa do dono por falta de informação.
+// O QUE ELE NÃO FAZ: não inventa causa e não transforma ausência de informação em "resolvido".
+// Falta de evidência mantém o estado; nunca vira sucesso e nunca vira tarefa do dono.
 function diagnosticar(avaliada, contexto) {
   const a = avaliada || {};
   const p = a.pendencia || {};
@@ -125,18 +127,15 @@ function diagnosticar(avaliada, contexto) {
     return { classe: 'sem-pendencia', porque: 'já tem desfecho: ' + situacao, acao: 'nenhuma', fechar: false };
   }
 
-  // 1. execução ilegível.
+  // 1. execução não encontrada ou não lida: NÃO é desfecho. Fica não verificada.
   if (situacao === 'desconhecida') {
     const erro = String((execucao && execucao.__erro) || '');
-    if (/404|not found/i.test(erro)) {
-      return {
-        classe: 'resolvida-pelo-agente', fechar: true, acao: 'fechar',
-        porque: 'a execução ' + p.run_id + ' não existe mais na API (apagada ou expirada): não há o que conferir, e isso não é decisão do dono'
-      };
-    }
+    const naoAchou = /404|not found/i.test(erro);
     return {
-      classe: 'explicada', fechar: false, acao: 'reler-na-proxima-rodada',
-      porque: 'a leitura da execução falhou' + (erro ? ' (' + erro.slice(0, 60) + ')' : '') + ' — a próxima rodada relê; não é decisão do dono'
+      classe: 'nao-verificada', fechar: false, acao: 'reler-na-proxima-rodada',
+      porque: naoAchou
+        ? 'a execução ' + p.run_id + ' não foi ENCONTRADA na API (apagada ou expirada): não verificada, não afirmo que resolveu — releio quando houver como'
+        : 'a execução ' + p.run_id + ' está INACESSÍVEL agora' + (erro ? ' (' + erro.slice(0, 60) + ')' : '') + ': não verificada, não afirmo resultado — releio na próxima rodada'
     };
   }
 
@@ -144,12 +143,13 @@ function diagnosticar(avaliada, contexto) {
   const conclusao = String((execucao && execucao.conclusion) || '');
   const tentativa = Number((execucao && execucao.run_attempt) || 0);
 
-  // 2. o fluxo voltou a rodar sozinho e a execução mais recente está verde: o problema morreu.
+  // 2. o fluxo voltou a rodar sozinho e a execução mais recente está verde. Prova o FLUXO, não esta
+  //    execução — e a pendência se encerra por superação, dizendo isso sem virar "resolvido".
   const ultima = ctx.ultimaDoMesmoFluxo || null;
   if (ultima && ultima.conclusion === 'success' && Number(ultima.id) !== Number(p.run_id)) {
     return {
-      classe: 'resolvida-pelo-agente', fechar: true, acao: 'fechar',
-      porque: 'o mesmo fluxo voltou a rodar e a execução mais recente (' + ultima.id + ') terminou verde — a pendência está superada'
+      classe: 'superada-pelo-fluxo', fechar: true, acao: 'encerrar-por-superacao',
+      porque: 'o fluxo voltou a funcionar (execução ' + ultima.id + ' terminou verde). Isso NÃO é o desfecho da execução ' + p.run_id + ', que segue não verificada'
     };
   }
 
@@ -161,17 +161,17 @@ function diagnosticar(avaliada, contexto) {
     };
   }
 
-  // 4. causas que realmente dependem do dono.
+  // 4. causas do dono — cada uma com a AÇÃO que o agente não executa, nomeada.
   if (conclusao === 'cancelled') {
     return {
-      classe: 'precisa-do-dono', fechar: false, acao: 'decidir se o fluxo deve rodar de novo',
-      porque: 'a execução foi CANCELADA — quem cancelou não se descobre pela API, e repetir por conta própria seria desfazer uma decisão alheia'
+      classe: 'precisa-do-dono', fechar: false, acao: 'autorizar a repetição desta execução',
+      porque: 'a execução foi CANCELADA e quem cancelou não se descobre pela API; repetir por conta própria desfaria uma decisão alheia — precisa de autorização'
     };
   }
   if (conclusao === 'startup_failure') {
     return {
-      classe: 'precisa-do-dono', fechar: false, acao: 'conferir segredo ou permissão do fluxo',
-      porque: 'a execução nem começou (startup_failure): falta segredo, permissão ou a ação fixada não resolve — o boletim não lê segredo'
+      classe: 'precisa-do-dono', fechar: false, acao: 'provisionar o segredo ou a permissão que faltou',
+      porque: 'a execução nem começou (startup_failure): falta segredo, permissão ou a ação fixada não resolve — o boletim não lê nem cria segredo'
     };
   }
 
@@ -180,8 +180,8 @@ function diagnosticar(avaliada, contexto) {
   const desde = Date.parse((execucao && (execucao.run_started_at || execucao.updated_at || execucao.created_at)) || '');
   if (status !== 'completed' && Number.isFinite(desde) && (agora - desde) > LIMITE_PRESA_MS) {
     return {
-      classe: 'precisa-do-dono', fechar: false, acao: 'destravar ou cancelar a execução',
-      porque: 'a execução está presa há ' + Math.round((agora - desde) / 3600000) + 'h (' + status + ') e não sai sozinha'
+      classe: 'precisa-do-dono', fechar: false, acao: 'cancelar a execução presa',
+      porque: 'a execução está presa há ' + Math.round((agora - desde) / 3600000) + 'h (' + status + ') e não sai sozinha — o boletim não cancela execução de ninguém'
     };
   }
 
@@ -214,7 +214,11 @@ function precisaDoDono(avaliada) {
   if (!avaliada || !avaliada.pendencia) return false;
   if (avaliada.situacao !== 'pendente' && avaliada.situacao !== 'desconhecida') return false;
   if (rodadasSemDesfecho(avaliada.pendencia) < ESCALADA_RODADAS) return false;
-  if (avaliada.diagnostico) return avaliada.diagnostico.classe === 'precisa-do-dono';
+  if (avaliada.diagnostico) {
+    const d = avaliada.diagnostico;
+    // Sem ação concreta nomeada não há o que pedir a ninguém: escalar viraria só barulho.
+    return d.classe === 'precisa-do-dono' && !!d.acao && d.acao !== 'nenhuma';
+  }
   return true; // sem diagnóstico (chamada antiga) mantém o comportamento anterior
 }
 

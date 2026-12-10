@@ -231,34 +231,84 @@ const run = (extra) => Object.assign({ id: 100, status: 'in_progress', conclusio
 const dit = (situacao, execucao, contexto) => diagnosticar(
   { pendencia: pend(), situacao, tentativa: 1 }, Object.assign({ execucao }, contexto || {}));
 
-ok('execução apagada da API: fecho pelo agente, sem chamar o dono', () => {
+ok('execução que não é encontrada NÃO vira resolvida: fica não verificada', () => {
   const d = dit('desconhecida', { __erro: 'HTTP 404' });
-  assert.strictEqual(d.classe, 'resolvida-pelo-agente');
-  assert.strictEqual(d.fechar, true);
-  assert(/não é decisão do dono/.test(d.porque));
+  assert.strictEqual(d.classe, 'nao-verificada');
+  assert.strictEqual(d.fechar, false, 'não achei ≠ resolvido: o item tem de continuar');
+  assert(/não verificada/i.test(d.porque), d.porque);
+  assert(!/resolvid/i.test(d.porque), 'não pode afirmar resolução sem evidência: ' + d.porque);
+  const ficam = pendenciasQueFicam([{ pendencia: pend(), situacao: 'desconhecida', diagnostico: d }]);
+  assert.strictEqual(ficam.length, 1, 'sem evidência a pendência continua no marcador');
 });
 
-ok('API que falhou na leitura: explico e releio depois, dono não entra', () => {
+ok('execução inacessível (erro da API) também fica não verificada, e não escala', () => {
   const d = dit('desconhecida', { __erro: 'HTTP 502' });
-  assert.strictEqual(d.classe, 'explicada');
+  assert.strictEqual(d.classe, 'nao-verificada');
   assert.strictEqual(d.fechar, false);
   assert.strictEqual(d.acao, 'reler-na-proxima-rodada');
+  assert.match(d.porque, /INACESSÍVEL/);
+  assert.strictEqual(precisaDoDono({ pendencia: pend({ rodadas: 9 }), situacao: 'desconhecida', diagnostico: d }), false,
+    'acesso perdido não é tarefa do dono');
 });
 
-ok('o fluxo voltou a rodar e está verde: pendência superada, fecha e sai do marcador', () => {
-  const d = diagnosticar({ pendencia: pend(), situacao: 'pendente', tentativa: 1 },
+ok('inacessível com muitas rodadas continua inacessível — tempo não vira evidência', () => {
+  const d = dit('desconhecida', { __erro: 'HTTP 404' });
+  const antiga = { pendencia: pend({ rodadas: 20 }), situacao: 'desconhecida', diagnostico: d };
+  assert.strictEqual(precisaDoDono(antiga), false);
+  assert.strictEqual(pendenciasQueFicam([antiga]).length, 1);
+  assert.strictEqual(pendenciasQueFicam([antiga])[0].rodadas, 21);
+});
+
+ok('fluxo verde depois: supera a pendência SEM chamar isso de desfecho da execução que falhou', () => {
+  const p = pend({ run_id: 100 });
+  const d = diagnosticar({ pendencia: p, situacao: 'pendente', tentativa: 1 },
     { execucao: run(), ultimaDoMesmoFluxo: { id: 999, conclusion: 'success', created_at: '2026-12-10T20:00:00Z' } });
-  assert.strictEqual(d.classe, 'resolvida-pelo-agente');
-  assert.strictEqual(d.fechar, true);
-  const ficam = pendenciasQueFicam([{ pendencia: pend(), situacao: 'pendente', diagnostico: d }]);
+  assert.strictEqual(d.classe, 'superada-pelo-fluxo');
+  assert.strictEqual(d.fechar, true, 'a pendência se encerra por superação');
+  assert(/NÃO é o desfecho da execução 100/.test(d.porque), d.porque);
+  assert(!/resolvid/i.test(d.porque), 'execução anterior não pode ser chamada de resolvida: ' + d.porque);
+  assert(/voltou a funcionar/.test(d.porque), d.porque);
+  const ficam = pendenciasQueFicam([{ pendencia: p, situacao: 'pendente', diagnostico: d }]);
   assert.strictEqual(ficam.length, 0, 'pendência superada não pode continuar somando rodadas');
 });
 
-ok('execução cancelada é do dono — repetir por conta própria desfaria decisão alheia', () => {
+ok('o relatório mostra a superação como superação, nunca como sucesso da execução antiga', () => {
+  const fonte = ler('tools/boletim-de-falhas.js');
+  assert.match(fonte, /superada pelo fluxo\*\* \(não é desfecho desta execução\)/);
+  assert.match(fonte, /não verificada\/inacessível/);
+  assert(!/resolvida-pelo-agente/.test(fonte), 'classe antiga não pode voltar ao relatório');
+  assert(!/fechada pelo próprio boletim/.test(fonte), 'fechar por falta de dado não pode parecer resolução');
+});
+
+ok('execução cancelada pede AUTORIZAÇÃO (ação concreta que o agente não dá a si mesmo)', () => {
   const d = dit('pendente', run({ status: 'completed', conclusion: 'cancelled' }));
   assert.strictEqual(d.classe, 'precisa-do-dono');
-  assert.match(d.acao, /decidir/);
+  assert.match(d.acao, /autorizar a repetição/, 'a ação tem de ser concreta e nomeada: ' + d.acao);
   assert.strictEqual(precisaDoDono({ pendencia: pend(), situacao: 'pendente', diagnostico: d }), true);
+});
+
+ok('"precisa do dono" sem ação nomeada não escala — é só barulho', () => {
+  const semAcao = { pendencia: pend(), situacao: 'pendente',
+    diagnostico: { classe: 'precisa-do-dono', porque: 'x', acao: '', fechar: false } };
+  assert.strictEqual(precisaDoDono(semAcao), false);
+  const nenhuma = { pendencia: pend(), situacao: 'pendente',
+    diagnostico: { classe: 'precisa-do-dono', porque: 'x', acao: 'nenhuma', fechar: false } };
+  assert.strictEqual(precisaDoDono(nenhuma), false);
+});
+
+ok('toda classe que escala nomeia uma ação que o agente realmente não executa', () => {
+  const casos = [
+    ['cancelled', run({ status: 'completed', conclusion: 'cancelled' })],
+    ['startup_failure', run({ status: 'completed', conclusion: 'startup_failure' })],
+  ];
+  for (const [rotulo, execucao] of casos) {
+    const d = dit('pendente', execucao);
+    assert.strictEqual(d.classe, 'precisa-do-dono', rotulo);
+    assert(d.acao && d.acao !== 'nenhuma', rotulo + ' sem ação');
+  }
+  const presa = dit('pendente', Object.assign(run({ status: 'queued' }),
+    { created_at: new Date(Date.now() - 7 * 3600 * 1000).toISOString() }), { agora: Date.now() });
+  assert.match(presa.acao, /cancelar/, 'execução presa: a ação é cancelar, e o boletim não cancela');
 });
 
 ok('startup_failure é do dono (segredo/permissão que o boletim não lê)', () => {
