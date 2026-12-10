@@ -83,3 +83,10 @@ ok('insere conteúdo com textContent, não com innerHTML', () => {
 fs.rmSync(path.join(RAIZ, 'posts', 'publicados'), { recursive: true, force: true });
 if (falhas) { console.log('✘ ' + falhas + ' falha(s) no contrato do dashboard'); process.exitCode = 1; }
 else console.log('✔ contrato do dashboard de marketing: 10/10');
+
+ok('resumo ausente deixa "sem resumo" nas tabelas, não tabela vazia', () => {
+  const bloco = html.slice(html.indexOf('async function carregarResumo'), html.indexOf('async function carregarEvergreen'));
+  const falha = bloco.slice(bloco.indexOf('catch'));
+  assert.match(falha, /sem resumo/, 'a falha de leitura precisa marcar as tabelas como "sem resumo"');
+  assert.match(falha, /fill\('—'\)/, 'as células ausentes precisam ser "—", não 0');
+});

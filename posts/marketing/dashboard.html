@@ -142,8 +142,16 @@ async function carregarResumo() {
     resumo = await lerJson('metricas-resumo.json');
   } catch (e) {
     // Sem resumo no repositório não é "zero publicações" — é "não há resumo".
+    // Por isso as tabelas também dizem "sem resumo": tabela vazia seria lida como "zero linhas medidas".
     aviso('estado-resumo', 'Nenhum resumo encontrado em posts/marketing/metricas-resumo.json. ' +
       'Gere com "node tools/gerar-metricas-marketing.js" e faça merge; enquanto isso, este painel não tem números para mostrar.');
+    for (const id of ['tabela-redes', 'tabela-formatos']) {
+      const corpo = document.getElementById(id);
+      if (!corpo) continue;
+      const celulas = new Array(id === 'tabela-redes' ? 5 : 4).fill('—');
+      celulas[0] = 'sem resumo';
+      corpo.appendChild(linhaTabela(celulas));
+    }
     return;
   }
   const total = numero(resumo.total);
