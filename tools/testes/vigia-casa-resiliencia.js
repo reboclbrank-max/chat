@@ -62,7 +62,11 @@ ok('vigia novo não normaliza fila nem cancela turno duplicado automaticamente',
 
 ok('diagnóstico sanitizado só recupera ausência/atraso comprovados', () => {
   assert.match(fonte, /const CAUSAS_VIGIA = Object\.freeze/);
-  assert.match(fonte, /const CAUSAS_RECUPERAVEIS = Object\.freeze\(\['sem-execucao', 'turno-ausente', 'bateria-atrasada', 'caixa-atrasada'\]\)/);
+  // 10/12/2026: 'boletim-atrasado' entra na lista FECHADA porque o boletim diário ganhou sonda
+  // e o dono autorizou o vigia a despachá-lo. A lista continua sendo o cadeado: causa fora dela
+  // não vira dispatch.
+  assert.match(fonte, /const CAUSAS_RECUPERAVEIS = Object\.freeze\(\['sem-execucao', 'turno-ausente', 'bateria-atrasada', 'caixa-atrasada', 'boletim-atrasado'\]\)/);
+  assert.match(fonte, /if \(bo && !bo\.ok && bo\.recuperavel\) await tentaRecuperar\('boletim'/);
   assert.match(fonte, /falhaVigia\('api-indisponivel'/);
   assert.match(fonte, /falhaVigia\('execucao-falhou'/);
   assert.match(fonte, /falhaVigia\('fila-estagnada'/);

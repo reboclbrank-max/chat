@@ -2156,3 +2156,32 @@ aparece com 6 conteúdos.
 da sondagem `OPTIONS`, da frase de alerta sem fonte, de domínio externo no `fetch`, de `innerHTML`,
 e **cruza os nomes dos campos com o gerador** — se um lado renomear `redesAtivas`, `porServico` ou
 `taxaSucesso`, o teste falha antes de a página mentir.
+
+### Boletim diário observado pelo vigia (10/12, ciclo de melhoria)
+
+**O que estava acontecendo.** O `boletim-de-falhas.yml` tem `cron: '23 9 * * *'` e, às 13:58Z de
+10/12, não tinha **nenhuma** execução agendada — só dois `workflow_dispatch` de 09/12. Ninguém
+avisava: o vigia olhava e-mail, bateria, site, itch e redes sociais, e **não o boletim**. Um
+relatório que não roda e ninguém sente falta é a definição de falso verde.
+
+**O que passou a existir.** `tools/vigia-boletim.js` decide, a partir das execuções que a API
+devolveu: recente → saudável; em fila/rodando → o dispatch já foi atendido; **falhou** → mostra e
+para (não redispara o que acabou de falhar); mais de 26h → atraso recuperável; nunca rodou → atraso
+recuperável. O `vigia-casa.js` ganhou a sonda "Boletim de falhas" e uma família de recuperação
+própria, `boletim`, com **freio de 24h** em `vigia-estado.js`.
+
+**As três condições que o dono pediu, presas em contrato** (`tools/testes/vigia-boletim.js`,
+21/21):
+
+1. **sem execução duplicada** — simulação de 48h em pulsos de 15 min: quando o dispatch vira
+   execução (2 min depois), no máximo 2 dispatches em 48h e **nunca dois no mesmo dia**; pior caso
+   (o dispatch nunca materializa) continua no máximo 1 por dia, sem rajada;
+2. **sem ciclo** — o boletim não dispara workflow nenhum (`/dispatches`, `gh workflow run`), e o
+   vigia só dispara `email.yml`, `evolucao.yml` e `boletim-de-falhas.yml` — **nunca a si mesmo**;
+3. **sem permissão adicional** — o bloco `permissions:` do `vigia.yml` continua exatamente
+   `contents: write` + `actions: write`.
+
+O boletim também continua `single-flight` (`concurrency: boletim-falhas`, sem cancelar a anterior).
+Causa nova `boletim-atrasado` entrou na lista fechada do vigia **e** no mapa de textos do status por
+e-mail — causa sem texto é diagnóstico que não informa (foi o que o contrato
+`vigia-recuperacao-fluxo` cobrou).

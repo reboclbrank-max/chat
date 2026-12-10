@@ -408,7 +408,10 @@ const CAUSAS_STATUS_CASA = Object.freeze({
   'rede-devto': { texto: 'dev.to indisponível — API key inválida', recuperavel: false },
   'rede-tumblr': { texto: 'Tumblr indisponível — consumer key inválida', recuperavel: false },
   'rede-nostr': { texto: 'Nostr — chave sem formato válido', recuperavel: false },
-  'rede-gmail': { texto: 'Gmail IMAP/SMTP indisponível — credenciais inválidas', recuperavel: false }
+  'rede-gmail': { texto: 'Gmail IMAP/SMTP indisponível — credenciais inválidas', recuperavel: false },
+  // 10/12/2026: o boletim diário ganhou sonda no vigia. Sem texto aqui, o dono leria
+  // "diagnóstico sanitizado indisponível" — que é o mesmo que não dizer nada.
+  'boletim-atrasado': { texto: 'boletim de falhas atrasado — o vigia pede um (freio de 24h)', recuperavel: true }
 });
 // Rótulos de evidência também são fechados: `status:` nunca reflete texto arbitrário que
 // possa ter sido gravado no JSON público. “Rotina recente” descreve só a execução observada,
@@ -427,7 +430,9 @@ const EVIDENCIAS_STATUS_CASA = Object.freeze({
   'bateria-em-andamento': 'bateria em andamento',
   'checagem-limitada': 'sonda limitada pela plataforma',
   'caixa-sem-pendencia': 'sem pendência observada',
-  'caixa-recem-chegada': 'e-mail recém-chegado'
+  'caixa-recem-chegada': 'e-mail recém-chegado',
+  'boletim-recente': 'boletim de falhas recente',
+  'boletim-em-andamento': 'boletim de falhas em andamento'
 });
 function evidenciaStatusSegura(valor) {
   const codigo = evidenciaVigiaConhecida(valor);
@@ -436,7 +441,8 @@ function evidenciaStatusSegura(valor) {
 
 const FAMILIAS_RECUPERACAO_STATUS = Object.freeze({
   email: { texto: 'e-mail', intervalo: 60 * 60 * 1000 },
-  exame: { texto: 'bateria', intervalo: 6 * 60 * 60 * 1000 }
+  exame: { texto: 'bateria', intervalo: 6 * 60 * 60 * 1000 },
+  boletim: { texto: 'boletim', intervalo: 24 * 60 * 60 * 1000 }
 });
 // O pulso do vigia é horário. A tolerância evita sinalizar ao dono uma pequena fila do
 // provedor como atraso, mas deixa claro quando a fotografia já não é recente.

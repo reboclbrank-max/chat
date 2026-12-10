@@ -7,7 +7,10 @@ const MARGEM_RELOGIO_FUTURO_MS = 5 * 60 * 1000;
 // transforme uma indisponibilidade em rajada de dispatches e consumo de cota gratuita.
 const INTERVALOS_RECUPERACAO_MS = Object.freeze({
   email: 60 * 60 * 1000,
-  exame: 6 * 60 * 60 * 1000
+  exame: 6 * 60 * 60 * 1000,
+  // 10/12/2026: o boletim é diário. O freio de 24h é o que impede o vigia (que roda a cada 15
+  // minutos) de transformar um dia sem boletim numa rajada de 96 dispatches.
+  boletim: 24 * 60 * 60 * 1000
 });
 
 // Evidências fechadas e sem conteúdo externo. Elas qualificam uma fotografia saudável sem
@@ -31,7 +34,11 @@ const EVIDENCIAS_VIGIA = Object.freeze([
   'autonomia-desligada',
   'autonomia-codigo',
   'caixa-sem-pendencia',
-  'caixa-recem-chegada'
+  'caixa-recem-chegada',
+  // 10/12/2026: o boletim de falhas ganhou sonda própria — e evidência própria, para o estado
+  // não dizer "saudável" sem dizer O QUE foi visto.
+  'boletim-recente',
+  'boletim-em-andamento'
 ]);
 
 function evidenciaVigiaConhecida(valor) {
