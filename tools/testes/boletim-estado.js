@@ -17,7 +17,8 @@ const path = require('path');
 const raiz = path.resolve(__dirname, '../..');
 const ler = (p) => fs.readFileSync(path.join(raiz, p), 'utf8');
 
-const { lerPendencias, comPendencias, avaliarPendencia, pendenciasQueFicam } = require('../boletim-estado');
+const { lerPendencias, comPendencias, avaliarPendencia, pendenciasQueFicam,
+  rodadasSemDesfecho, precisaDoDono, ESCALADA_RODADAS } = require('../boletim-estado');
 
 let certos = 0;
 let falhas = 0;
@@ -174,6 +175,53 @@ ok('o risco medido está escrito na fonte, não só na conversa', () => {
   assert.match(fonte, /três POSTs de `rerun` simultâneos/);
   assert.match(fonte, /coalesce/);
   assert.match(fonte, /TOCTOU/);
+});
+
+// ── 5. pendência que atravessa rodadas não fica muda: escala para o dono ────────────────────
+ok('pendência que fica soma rodada; a que resolve não fica', () => {
+  const p = { repo: 'chat', run_id: 42, tentativa: 1, rodadas: 0 };
+  const ficam = pendenciasQueFicam([{ pendencia: p, situacao: 'pendente' },
+    { pendencia: { repo: 'site', run_id: 7, rodadas: 3 }, situacao: 'resolvido' }]);
+  assert.strictEqual(ficam.length, 1);
+  assert.strictEqual(ficam[0].rodadas, 1, 'cada rodada sem desfecho soma 1');
+  const deNovo = pendenciasQueFicam([{ pendencia: ficam[0], situacao: 'desconhecida' }]);
+  assert.strictEqual(deNovo[0].rodadas, 2);
+});
+
+ok('o contador de rodadas sobrevive à ida e volta pela issue', () => {
+  const corpo = comPendencias('', [{ repo: 'chat', run_id: 9, rodadas: 4 }]);
+  assert.strictEqual(lerPendencias(corpo)[0].rodadas, 4);
+  assert.strictEqual(lerPendencias(comPendencias('', [{ repo: 'chat', run_id: 9 }]))[0].rodadas, 0,
+    'pendência antiga sem contador começa em 0');
+});
+
+ok('depois de 2 rodadas sem desfecho, a pendência "precisa do dono"', () => {
+  const nova = { repo: 'chat', run_id: 1, rodadas: 0 };
+  const velha = { repo: 'chat', run_id: 2, rodadas: 1 };
+  assert.strictEqual(ESCALADA_RODADAS, 2);
+  assert.strictEqual(precisaDoDono({ pendencia: nova, situacao: 'pendente' }), false);
+  assert.strictEqual(precisaDoDono({ pendencia: velha, situacao: 'pendente' }), true);
+  assert.strictEqual(precisaDoDono({ pendencia: velha, situacao: 'desconhecida' }), true);
+  assert.strictEqual(precisaDoDono({ pendencia: velha, situacao: 'resolvido' }), false,
+    'quem tem desfecho nunca escala');
+  assert.strictEqual(precisaDoDono({ pendencia: velha, situacao: 'falhou-de-novo' }), false);
+  assert.strictEqual(precisaDoDono(null), false);
+  assert.strictEqual(rodadasSemDesfecho({ rodadas: 1 }), 2);
+});
+
+ok('o relatório escreve a escalada e conta quantas precisam do dono', () => {
+  const fonte = ler('tools/boletim-de-falhas.js');
+  assert.match(fonte, /precisa do dono/);
+  assert.match(fonte, /precisaDoDono\(c\)/);
+  assert.match(fonte, /conferidas\.filter\(precisaDoDono\)\.length/);
+  assert.match(fonte, /rodadasSemDesfecho\(p\)/);
+});
+
+ok('a escalada não muda o que o boletim FAZ — só o que ele diz', () => {
+  // Nada de ação nova: escalada é texto. Se alguém pendurar um rerun nisso, o contrato pega.
+  const fonte = ler('tools/boletim-de-falhas.js');
+  const trechoEscalada = fonte.slice(fonte.indexOf('const linhaConferida'), fonte.indexOf('const executaveis'));
+  assert(!/rerun|fetch\(/.test(trechoEscalada), 'escalada não pode executar nada');
 });
 
 console.log('\ncontrato do resultado das repetições: ' + certos + '/' + (certos + falhas));

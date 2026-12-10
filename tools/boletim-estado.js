@@ -15,6 +15,10 @@
 // repositório exigiria permissão nova, e permissão nova não entra para deixar automação bonita.
 'use strict';
 
+// ESCALADA (melhoria de 10/12): pendência que atravessa rodadas sem desfecho não pode ficar
+// repetindo a mesma frase para sempre. A partir de 2 rodadas sem resposta, o item é marcado como
+// "precisa do dono" no relatório — sinal claro, em vez de silêncio educado.
+const ESCALADA_RODADAS = 2;
 const INICIO = '<!-- boletim-pendencias:';
 const FIM = '-->';
 const LIMITE = 20;
@@ -39,7 +43,8 @@ function lerPendencias(corpo) {
       run_id: Number(p.run_id),
       tentativa: Number(p.tentativa) || 1,
       pedido_em: String(p.pedido_em || ''),
-      passo: String(p.passo || '')
+      passo: String(p.passo || ''),
+      rodadas: Number(p.rodadas) || 0
     }))
     .slice(0, LIMITE);
 }
@@ -59,7 +64,8 @@ function comPendencias(corpo, lista) {
       run_id: Number(p.run_id),
       tentativa: Number(p.tentativa) || 1,
       pedido_em: String(p.pedido_em || ''),
-      passo: String(p.passo || '')
+      passo: String(p.passo || ''),
+      rodadas: Number(p.rodadas) || 0
     }))
     .slice(0, LIMITE);
   if (!validas.length) return texto.trim();
@@ -90,11 +96,29 @@ function avaliarPendencia(pendencia, execucao) {
   };
 }
 
-// O que ainda precisa ser conferido numa próxima rodada: só o que não tem desfecho.
+// O que ainda precisa ser conferido numa próxima rodada: só o que não tem desfecho — e cada vez que
+// fica, o contador de rodadas sobe (é o que dispara a escalada para o dono).
 function pendenciasQueFicam(avaliadas) {
   return (Array.isArray(avaliadas) ? avaliadas : [])
     .filter((a) => a && (a.situacao === 'pendente' || a.situacao === 'desconhecida'))
-    .map((a) => a.pendencia);
+    .map((a) => Object.assign({}, a.pendencia, { rodadas: (Number(a.pendencia && a.pendencia.rodadas) || 0) + 1 }));
 }
 
-module.exports = { INICIO, FIM, LIMITE, lerPendencias, comPendencias, avaliarPendencia, pendenciasQueFicam };
+// Quantas rodadas esta pendência já atravessou sem desfecho (incluindo a rodada atual).
+function rodadasSemDesfecho(pendencia) {
+  return (Number(pendencia && pendencia.rodadas) || 0) + 1;
+}
+
+// Escalada: depois de ESCALADA_RODADAS rodadas sem resposta, o item deixa de ser "aguardando" e
+// passa a ser "precisa do dono". Não muda o que o boletim FAZ — muda o que ele DIZ.
+function precisaDoDono(avaliada) {
+  if (!avaliada || !avaliada.pendencia) return false;
+  if (avaliada.situacao !== 'pendente' && avaliada.situacao !== 'desconhecida') return false;
+  return rodadasSemDesfecho(avaliada.pendencia) >= ESCALADA_RODADAS;
+}
+
+module.exports = {
+  INICIO, FIM, LIMITE, ESCALADA_RODADAS,
+  lerPendencias, comPendencias, avaliarPendencia, pendenciasQueFicam,
+  rodadasSemDesfecho, precisaDoDono
+};

@@ -39,7 +39,7 @@
 'use strict';
 
 const { planejarAcoes, deveAgirAgora } = require('./boletim-acoes');
-const { lerPendencias, comPendencias, avaliarPendencia, pendenciasQueFicam } = require('./boletim-estado');
+const { lerPendencias, comPendencias, avaliarPendencia, pendenciasQueFicam, precisaDoDono, rodadasSemDesfecho } = require('./boletim-estado');
 const { NOME_TRAVA, TTL_MIN, contextoPermitido, criarGerenciador } = require('./boletim-trava');
 
 const OWNER = 'reboclbrank-max';
@@ -309,8 +309,10 @@ async function main() {
     const base = `- **${p.repo}** · run \`${p.run_id}\``;
     if (c.situacao === 'resolvido') return `${base} · **resolvido, verificado**: ${c.porque}`;
     if (c.situacao === 'falhou-de-novo') return `${base} · **continua ABERTO**: ${c.porque}`;
-    if (c.situacao === 'desconhecida') return `${base} · resultado **desconhecido** — ${c.porque}`;
-    return `${base} · ainda sem resultado: ${c.porque}`;
+    const rodadas = rodadasSemDesfecho(p);
+    const escalada = precisaDoDono(c) ? ` · **precisa do dono** (${rodadas}ª rodada sem desfecho)` : '';
+    if (c.situacao === 'desconhecida') return `${base} · resultado **desconhecido** — ${c.porque}${escalada}`;
+    return `${base} · ainda sem resultado: ${c.porque}${escalada}`;
   };
 
   const executaveis = pedidos.filter((p) => p.situacao === 'pedida');
@@ -331,7 +333,7 @@ async function main() {
         `${executaveis.length - resolvidos.length - naoResolvidos.length} sem resultado ainda.`
       : (pedidos.length ? pedidos.map(linhaPedido).join('\n') : '- nenhuma — nenhuma falha passou nos dois portões (workflow de validação + nenhum efeito executado)'),
     '',
-    `**Resultado das repetições anteriores (${conferidas.length}):**`,
+    `**Resultado das repetições anteriores (${conferidas.length})${conferidas.filter(precisaDoDono).length ? ' · ' + conferidas.filter(precisaDoDono).length + ' precisa(m) do dono' : ''}:**`,
     conferidas.length ? conferidas.map(linhaConferida).join('\n') : '- nenhuma pendência de rodada anterior',
     '',
     `**PRs abertos (${prs.length}):**`,
