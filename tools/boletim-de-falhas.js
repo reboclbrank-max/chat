@@ -39,7 +39,7 @@
 'use strict';
 
 const { planejarAcoes, deveAgirAgora } = require('./boletim-acoes');
-const { lerPendencias, comPendencias, avaliarPendencia, pendenciasQueFicam, precisaDoDono, rodadasSemDesfecho } = require('./boletim-estado');
+const { lerPendencias, comPendencias, avaliarPendencia, pendenciasQueFicam, precisaDoDono, rodadasSemDesfecho, diagnosticar } = require('./boletim-estado');
 const { NOME_TRAVA, TTL_MIN, contextoPermitido, criarGerenciador } = require('./boletim-trava');
 
 const OWNER = 'reboclbrank-max';
@@ -156,15 +156,18 @@ async function main() {
   const conferidas = [];
   for (const p of pendenciasAntigas) {
     const execucao = await api(`/repos/${OWNER}/${p.repo}/actions/runs/${p.run_id}`);
-    conferidas.push(Object.assign({ pendencia: p }, avaliarPendencia(p, execucao)));
+    // `execucao` fica aqui até a hora do diagnóstico (passo 1 precisa listar os runs de cada repo).
+    conferidas.push(Object.assign({ pendencia: p, execucao }, avaliarPendencia(p, execucao)));
   }
 
   // ── 1. o que falhou nas últimas 24h ─────────────────────────────────────────────────────────
   const achados = [];
   const semAcesso = [];
+  const runsPorRepo = {};   // para o diagnóstico: "o mesmo fluxo rodou depois e terminou verde?"
   for (const repo of REPOS) {
     const d = await api(`/repos/${OWNER}/${repo}/actions/runs?per_page=50`);
     if (d.__erro) { semAcesso.push(`${repo} (runs=${d.__erro})`); continue; }
+    runsPorRepo[repo] = Array.isArray(d.workflow_runs) ? d.workflow_runs : [];
     for (const r of d.workflow_runs || []) {
       // `startup_failure` também é falha da casa (o workflow nem começou) e antes ficava de fora.
       if (['failure', 'timed_out', 'startup_failure'].includes(r.conclusion) && Date.parse(r.created_at) > corte) {
@@ -174,6 +177,21 @@ async function main() {
         achados.push({ repo, run: r, jobs: jobs && !jobs.__erro ? jobs : null });
       }
     }
+  }
+
+  // ── 1b. DIAGNÓSTICO antes de chamar o dono ────────────────────────────────────────────────
+  // Ordem importa: só agora existem os runs recentes de cada repositório, e é com eles que o
+  // boletim descobre se o problema morreu sozinho. Escalar primeiro e diagnosticar depois é o que
+  // transformava "não sei" em tarefa do dono.
+  const agoraMs = Date.now();
+  for (const c of conferidas) {
+    const execucao = c.execucao || null;
+    const fluxo = execucao && execucao.workflow_id;
+    const ultimaDoMesmoFluxo = (runsPorRepo[c.pendencia.repo] || [])
+      .filter((r) => fluxo && r.workflow_id === fluxo)
+      .sort((x, y) => Date.parse(y.created_at) - Date.parse(x.created_at))[0] || null;
+    c.diagnostico = diagnosticar(c, { execucao, ultimaDoMesmoFluxo, agora: agoraMs });
+    delete c.execucao;
   }
 
   // ── 2. PRs e issues ─────────────────────────────────────────────────────────────────────────
@@ -310,7 +328,12 @@ async function main() {
     if (c.situacao === 'resolvido') return `${base} · **resolvido, verificado**: ${c.porque}`;
     if (c.situacao === 'falhou-de-novo') return `${base} · **continua ABERTO**: ${c.porque}`;
     const rodadas = rodadasSemDesfecho(p);
-    const escalada = precisaDoDono(c) ? ` · **precisa do dono** (${rodadas}ª rodada sem desfecho)` : '';
+    const d = c.diagnostico || {};
+    const escalada = precisaDoDono(c)
+      ? ` · **precisa do dono** (${rodadas}ª rodada sem desfecho) → ${d.acao || 'decidir'}`
+      : (d.classe === 'resolvida-pelo-agente'
+        ? ' · **fechada pelo próprio boletim**: ' + d.porque
+        : (d.porque ? ` · diagnóstico: ${d.porque}` : ''));
     if (c.situacao === 'desconhecida') return `${base} · resultado **desconhecido** — ${c.porque}${escalada}`;
     return `${base} · ainda sem resultado: ${c.porque}${escalada}`;
   };
@@ -333,7 +356,7 @@ async function main() {
         `${executaveis.length - resolvidos.length - naoResolvidos.length} sem resultado ainda.`
       : (pedidos.length ? pedidos.map(linhaPedido).join('\n') : '- nenhuma — nenhuma falha passou nos dois portões (workflow de validação + nenhum efeito executado)'),
     '',
-    `**Resultado das repetições anteriores (${conferidas.length})${conferidas.filter(precisaDoDono).length ? ' · ' + conferidas.filter(precisaDoDono).length + ' precisa(m) do dono' : ''}:**`,
+    `**Resultado das repetições anteriores (${conferidas.length})${conferidas.filter(precisaDoDono).length ? ' · ' + conferidas.filter(precisaDoDono).length + ' precisa(m) do dono' : ''}${conferidas.filter((c) => c.diagnostico && c.diagnostico.classe === 'explicada').length ? ' · ' + conferidas.filter((c) => c.diagnostico && c.diagnostico.classe === 'explicada').length + ' explicada(s) sem o dono' : ''}${conferidas.filter((c) => c.diagnostico && c.diagnostico.fechar).length ? ' · ' + conferidas.filter((c) => c.diagnostico && c.diagnostico.fechar).length + ' fechada(s) pelo boletim' : ''}:**`,
     conferidas.length ? conferidas.map(linhaConferida).join('\n') : '- nenhuma pendência de rodada anterior',
     '',
     `**PRs abertos (${prs.length}):**`,
