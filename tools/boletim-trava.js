@@ -14,8 +14,18 @@
 //      10/12, não deduzido. A hora da tomada fica na tag anotada (`tagger.date`), então trava órfã de
 //      rodada que morreu tem TTL e é limpa em vez de travar o boletim para sempre.
 //
-// Regra de bolso: sem trava, não age (fail closed). Melhor não repetir do que repetir duas vezes.
-// Módulo puro: sem rede, sem disco, sem console. Quem fala com a API é o `boletim-de-falhas.js`.
+// DONO DA TRAVA (última conferência do dono, 10/12): criar referência atomicamente **não** dá
+// exclusividade absoluta sozinha. Cenário real: a rodada A toma a trava, demora, o TTL vence, a
+// rodada B limpa e toma outra; quando A termina, um `DELETE` ingênuo **apagaria a trava de B** e A
+// poderia repetir uma run depois de vencida. Por isso cada tomada grava um **token de dono** dentro
+// da tag anotada, e as três operações conferem dono:
+//   · `tomar`      — só toma se a trava estiver livre ou vencida; depois confere que a ref aponta
+//                    para a NOSSA tag (se não apontar, falha fechado);
+//   · `souDono`    — token bate E não venceu; é chamado ANTES DE CADA repetição;
+//   · `soltar`     — só apaga se o token da ref for o nosso; trava de outra rodada nunca é tocada.
+// Regra de bolso: sem trava válida, não age (fail closed), e a recuperação de trava órfã é o TTL —
+// quem chega depois limpa a vencida e toma; quem chegou antes descobre que perdeu e não age.
+// Módulo puro: sem rede, sem disco, sem console. O cliente HTTP é injetado (`boletim-de-falhas.js`).
 'use strict';
 
 const NOME_TRAVA = 'trava-boletim';
@@ -69,4 +79,85 @@ function avaliarTrava(existe, criadaEm, agora, ttlMin = TTL_MIN) {
   return { pode: false, limpar: false, porque: 'trava em uso há ' + Math.max(1, Math.round(idade)) + ' min' };
 }
 
-module.exports = { NOME_TRAVA, TTL_MIN, ARQUIVO, contextoPermitido, idadeMinutos, avaliarTrava };
+// ── gerente da trava: dono explícito, tudo falhando fechado ────────────────────────────────────
+// `cliente` precisa de: lerRef(), criarRef(nome, sha), apagarRef(nome), criarTag({mensagem, data}),
+// lerTag(sha). Assim o mesmo código roda contra a API real e contra a fixture dos testes.
+function marcarDono(token, agora) {
+  return 'trava do boletim · dono=' + token + ' · desde=' + new Date(agora).toISOString().replace(/\.\d+Z$/, 'Z');
+}
+
+function donoDaMensagem(mensagem) {
+  const m = /dono=([A-Za-z0-9_.:-]+)/.exec(String(mensagem || ''));
+  return m ? m[1] : null;
+}
+
+function criarGerenciador(cliente, opcoes) {
+  const agora = (opcoes && opcoes.agora) || (() => new Date());
+  const ttlMin = (opcoes && opcoes.ttlMin) || TTL_MIN;
+  const nome = (opcoes && opcoes.nome) || NOME_TRAVA;
+
+  async function estado() {
+    const ref = await cliente.lerRef(nome);
+    if (!ref || ref.erro) return { erro: true, motivo: 'não consegui ler a trava (HTTP ' + (ref && ref.erro) + ')' };
+    if (!ref.existe) return { existe: false, dono: null, criadaEm: null };
+    let dono = donoDaMensagem(ref.mensagem);
+    let criadaEm = ref.criadaEm || null;
+    if (ref.tagSha && (dono === null || criadaEm === null)) {
+      const tag = await cliente.lerTag(ref.tagSha);
+      if (tag && !tag.erro) {
+        if (dono === null) dono = donoDaMensagem(tag.mensagem);
+        if (criadaEm === null) criadaEm = tag.data || null;
+      }
+    }
+    return { existe: true, dono, criadaEm, tagSha: ref.tagSha };
+  }
+
+  async function tomar(token) {
+    const antes = await estado();
+    if (antes.erro) return { ok: false, motivo: antes.motivo };
+    const veredito = avaliarTrava(antes.existe, antes.criadaEm, agora(), ttlMin);
+    if (veredito.limpar) await cliente.apagarRef(nome);
+    if (!veredito.pode) return { ok: false, motivo: veredito.porque };
+    const tag = await cliente.criarTag({ mensagem: marcarDono(token, agora()), data: agora() });
+    if (!tag || !tag.sha) return { ok: false, motivo: 'não consegui criar a tag da trava' };
+    const criada = await cliente.criarRef(nome, tag.sha);
+    if (!criada || !criada.ok) {
+      return { ok: false, motivo: 'outra rodada tomou a trava no meio do caminho (HTTP ' + (criada && criada.status) + ')' };
+    }
+    const conf = await estado();
+    if (conf.erro || !conf.existe || conf.dono !== token) {
+      return { ok: false, motivo: 'a trava não é mais a minha logo depois de tomar — não ajo' };
+    }
+    return { ok: true, token, porque: veredito.limpar ? 'trava vencida limpa e tomada' : 'trava livre tomada' };
+  }
+
+  // Chamado antes de CADA repetição: token bate e a trava não venceu.
+  async function souDono(token) {
+    const e = await estado();
+    if (e.erro) return { dono: false, motivo: e.motivo };
+    if (!e.existe) return { dono: false, motivo: 'a trava não existe mais' };
+    if (e.dono !== token) return { dono: false, motivo: 'outra rodada é dona da trava agora' };
+    const idade = idadeMinutos(e.criadaEm, agora());
+    if (idade === null) return { dono: false, motivo: 'trava sem data legível: não confio' };
+    if (idade >= ttlMin) return { dono: false, motivo: 'trava vencida (' + Math.round(idade) + ' min): não ajo mais' };
+    return { dono: true, motivo: 'dono, vence em ' + Math.max(1, Math.round(ttlMin - idade)) + ' min' };
+  }
+
+  // Só apaga o que é nosso. Trava de outra rodada fica intacta.
+  async function soltar(token) {
+    const e = await estado();
+    if (e.erro) return { ok: false, motivo: e.motivo };
+    if (!e.existe) return { ok: true, motivo: 'já estava livre' };
+    if (e.dono !== token) return { ok: false, motivo: 'a trava é de outra rodada — não apago' };
+    const r = await cliente.apagarRef(nome);
+    if (!r || !r.ok) return { ok: false, motivo: 'não consegui apagar a trava (HTTP ' + (r && r.status) + '); o TTL limpa depois' };
+    return { ok: true, motivo: 'trava liberada' };
+  }
+
+  return { tomar, souDono, soltar, estado };
+}
+
+module.exports = {
+  NOME_TRAVA, TTL_MIN, ARQUIVO, contextoPermitido, idadeMinutos, avaliarTrava,
+  marcarDono, donoDaMensagem, criarGerenciador
+};
