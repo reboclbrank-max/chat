@@ -22,6 +22,8 @@ const ESCALADA_RODADAS = 2;
 const INICIO = '<!-- boletim-pendencias:';
 const FIM = '-->';
 const LIMITE = 20;
+// Execução que passa disso sem terminar está presa de verdade (não é fila normal de runner).
+const LIMITE_PRESA_MS = 6 * 3600 * 1000;
 
 function lerPendencias(corpo) {
   const texto = String(corpo || '');
@@ -96,11 +98,107 @@ function avaliarPendencia(pendencia, execucao) {
   };
 }
 
+// ── DIAGNÓSTICO ANTES DO DONO (10/12, correção do dono) ───────────────────────────────────────
+// Escalar era fácil e por isso era preguiçoso: pendência sem desfecho virava "precisa do dono" só
+// porque o tempo passou. Antes de chamar o dono, o próprio boletim olha o que TEM em mãos e separa
+// três coisas que estavam misturadas:
+//
+//   `resolvida-pelo-agente` — o problema deixou de existir (o fluxo voltou a rodar e a execução
+//                             mais recente terminou verde, ou a execução sumiu da API). Fecha sem
+//                             pedir nada a ninguém.
+//   `explicada`             — a causa é conhecida e não depende de decisão do dono (execução ainda
+//                             rodando, API que falhou na leitura, repetição que não chegou a
+//                             rodar). Diz o motivo e o que a próxima rodada fará.
+//   `precisa-do-dono`       — só aqui o item vai para o dono, e com a ação nomeada: a causa
+//                             depende dele (execução cancelada por alguém, segredo/permissão que
+//                             faltou, execução presa que ninguém destrava).
+//
+// O QUE ELE NÃO FAZ: não inventa causa. Se a evidência não chega, o item fica `explicada` com
+// "não sei" escrito — nunca vira tarefa do dono por falta de informação.
+function diagnosticar(avaliada, contexto) {
+  const a = avaliada || {};
+  const p = a.pendencia || {};
+  const ctx = contexto || {};
+  const execucao = ctx.execucao || null;
+  const situacao = String(a.situacao || '');
+  if (situacao !== 'pendente' && situacao !== 'desconhecida') {
+    return { classe: 'sem-pendencia', porque: 'já tem desfecho: ' + situacao, acao: 'nenhuma', fechar: false };
+  }
+
+  // 1. execução ilegível.
+  if (situacao === 'desconhecida') {
+    const erro = String((execucao && execucao.__erro) || '');
+    if (/404|not found/i.test(erro)) {
+      return {
+        classe: 'resolvida-pelo-agente', fechar: true, acao: 'fechar',
+        porque: 'a execução ' + p.run_id + ' não existe mais na API (apagada ou expirada): não há o que conferir, e isso não é decisão do dono'
+      };
+    }
+    return {
+      classe: 'explicada', fechar: false, acao: 'reler-na-proxima-rodada',
+      porque: 'a leitura da execução falhou' + (erro ? ' (' + erro.slice(0, 60) + ')' : '') + ' — a próxima rodada relê; não é decisão do dono'
+    };
+  }
+
+  const status = String((execucao && execucao.status) || '');
+  const conclusao = String((execucao && execucao.conclusion) || '');
+  const tentativa = Number((execucao && execucao.run_attempt) || 0);
+
+  // 2. o fluxo voltou a rodar sozinho e a execução mais recente está verde: o problema morreu.
+  const ultima = ctx.ultimaDoMesmoFluxo || null;
+  if (ultima && ultima.conclusion === 'success' && Number(ultima.id) !== Number(p.run_id)) {
+    return {
+      classe: 'resolvida-pelo-agente', fechar: true, acao: 'fechar',
+      porque: 'o mesmo fluxo voltou a rodar e a execução mais recente (' + ultima.id + ') terminou verde — a pendência está superada'
+    };
+  }
+
+  // 3. execução concluída mas a tentativa pedida não subiu.
+  if (status === 'completed' && conclusao === 'success' && tentativa <= (Number(p.tentativa) || 1)) {
+    return {
+      classe: 'explicada', fechar: false, acao: 'pedir-de-novo',
+      porque: 'a repetição pedida não chegou a rodar (a execução parou na tentativa ' + (tentativa || 1) + ') — repito o pedido na próxima rodada, sem envolver o dono'
+    };
+  }
+
+  // 4. causas que realmente dependem do dono.
+  if (conclusao === 'cancelled') {
+    return {
+      classe: 'precisa-do-dono', fechar: false, acao: 'decidir se o fluxo deve rodar de novo',
+      porque: 'a execução foi CANCELADA — quem cancelou não se descobre pela API, e repetir por conta própria seria desfazer uma decisão alheia'
+    };
+  }
+  if (conclusao === 'startup_failure') {
+    return {
+      classe: 'precisa-do-dono', fechar: false, acao: 'conferir segredo ou permissão do fluxo',
+      porque: 'a execução nem começou (startup_failure): falta segredo, permissão ou a ação fixada não resolve — o boletim não lê segredo'
+    };
+  }
+
+  // 5. execução presa: rodando há muito tempo sem sair do lugar.
+  const agora = Number(ctx.agora) || Date.now();
+  const desde = Date.parse((execucao && (execucao.run_started_at || execucao.updated_at || execucao.created_at)) || '');
+  if (status !== 'completed' && Number.isFinite(desde) && (agora - desde) > LIMITE_PRESA_MS) {
+    return {
+      classe: 'precisa-do-dono', fechar: false, acao: 'destravar ou cancelar a execução',
+      porque: 'a execução está presa há ' + Math.round((agora - desde) / 3600000) + 'h (' + status + ') e não sai sozinha'
+    };
+  }
+
+  // 6. ainda rodando / na fila: nada a decidir agora, e nada para o dono.
+  return {
+    classe: 'explicada', fechar: false, acao: 'esperar',
+    porque: 'a execução ainda está ' + (status || 'em andamento') + ' — não afirmo resultado nem chamo o dono por pressa'
+  };
+}
+
 // O que ainda precisa ser conferido numa próxima rodada: só o que não tem desfecho — e cada vez que
-// fica, o contador de rodadas sobe (é o que dispara a escalada para o dono).
+// fica, o contador de rodadas sobe. O que o diagnóstico já fechou sai do marcador: pendência
+// resolvida não pode continuar contando rodada para sempre.
 function pendenciasQueFicam(avaliadas) {
   return (Array.isArray(avaliadas) ? avaliadas : [])
     .filter((a) => a && (a.situacao === 'pendente' || a.situacao === 'desconhecida'))
+    .filter((a) => !(a.diagnostico && a.diagnostico.fechar))
     .map((a) => Object.assign({}, a.pendencia, { rodadas: (Number(a.pendencia && a.pendencia.rodadas) || 0) + 1 }));
 }
 
@@ -110,15 +208,18 @@ function rodadasSemDesfecho(pendencia) {
 }
 
 // Escalada: depois de ESCALADA_RODADAS rodadas sem resposta, o item deixa de ser "aguardando" e
-// passa a ser "precisa do dono". Não muda o que o boletim FAZ — muda o que ele DIZ.
+// passa a ser "precisa do dono" — MAS só se o diagnóstico disser que a causa é dele. Tempo sem
+// resposta não é argumento: com diagnóstico, quem manda é ele.
 function precisaDoDono(avaliada) {
   if (!avaliada || !avaliada.pendencia) return false;
   if (avaliada.situacao !== 'pendente' && avaliada.situacao !== 'desconhecida') return false;
-  return rodadasSemDesfecho(avaliada.pendencia) >= ESCALADA_RODADAS;
+  if (rodadasSemDesfecho(avaliada.pendencia) < ESCALADA_RODADAS) return false;
+  if (avaliada.diagnostico) return avaliada.diagnostico.classe === 'precisa-do-dono';
+  return true; // sem diagnóstico (chamada antiga) mantém o comportamento anterior
 }
 
 module.exports = {
-  INICIO, FIM, LIMITE, ESCALADA_RODADAS,
+  INICIO, FIM, LIMITE, ESCALADA_RODADAS, LIMITE_PRESA_MS,
   lerPendencias, comPendencias, avaliarPendencia, pendenciasQueFicam,
-  rodadasSemDesfecho, precisaDoDono
+  rodadasSemDesfecho, precisaDoDono, diagnosticar
 };

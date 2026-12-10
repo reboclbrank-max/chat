@@ -18,7 +18,8 @@ const raiz = path.resolve(__dirname, '../..');
 const ler = (p) => fs.readFileSync(path.join(raiz, p), 'utf8');
 
 const { lerPendencias, comPendencias, avaliarPendencia, pendenciasQueFicam,
-  rodadasSemDesfecho, precisaDoDono, ESCALADA_RODADAS } = require('../boletim-estado');
+  rodadasSemDesfecho, precisaDoDono, diagnosticar, ESCALADA_RODADAS,
+  LIMITE_PRESA_MS } = require('../boletim-estado');
 
 let certos = 0;
 let falhas = 0;
@@ -222,6 +223,88 @@ ok('a escalada não muda o que o boletim FAZ — só o que ele diz', () => {
   const fonte = ler('tools/boletim-de-falhas.js');
   const trechoEscalada = fonte.slice(fonte.indexOf('const linhaConferida'), fonte.indexOf('const executaveis'));
   assert(!/rerun|fetch\(/.test(trechoEscalada), 'escalada não pode executar nada');
+});
+
+// ── 6. diagnóstico ANTES do dono: só escala o que realmente depende dele ────────────────────
+const pend = (extra) => Object.assign({ repo: 'chat', run_id: 100, tentativa: 1, rodadas: 1 }, extra || {});
+const run = (extra) => Object.assign({ id: 100, status: 'in_progress', conclusion: null, run_attempt: 1 }, extra || {});
+const dit = (situacao, execucao, contexto) => diagnosticar(
+  { pendencia: pend(), situacao, tentativa: 1 }, Object.assign({ execucao }, contexto || {}));
+
+ok('execução apagada da API: fecho pelo agente, sem chamar o dono', () => {
+  const d = dit('desconhecida', { __erro: 'HTTP 404' });
+  assert.strictEqual(d.classe, 'resolvida-pelo-agente');
+  assert.strictEqual(d.fechar, true);
+  assert(/não é decisão do dono/.test(d.porque));
+});
+
+ok('API que falhou na leitura: explico e releio depois, dono não entra', () => {
+  const d = dit('desconhecida', { __erro: 'HTTP 502' });
+  assert.strictEqual(d.classe, 'explicada');
+  assert.strictEqual(d.fechar, false);
+  assert.strictEqual(d.acao, 'reler-na-proxima-rodada');
+});
+
+ok('o fluxo voltou a rodar e está verde: pendência superada, fecha e sai do marcador', () => {
+  const d = diagnosticar({ pendencia: pend(), situacao: 'pendente', tentativa: 1 },
+    { execucao: run(), ultimaDoMesmoFluxo: { id: 999, conclusion: 'success', created_at: '2026-12-10T20:00:00Z' } });
+  assert.strictEqual(d.classe, 'resolvida-pelo-agente');
+  assert.strictEqual(d.fechar, true);
+  const ficam = pendenciasQueFicam([{ pendencia: pend(), situacao: 'pendente', diagnostico: d }]);
+  assert.strictEqual(ficam.length, 0, 'pendência superada não pode continuar somando rodadas');
+});
+
+ok('execução cancelada é do dono — repetir por conta própria desfaria decisão alheia', () => {
+  const d = dit('pendente', run({ status: 'completed', conclusion: 'cancelled' }));
+  assert.strictEqual(d.classe, 'precisa-do-dono');
+  assert.match(d.acao, /decidir/);
+  assert.strictEqual(precisaDoDono({ pendencia: pend(), situacao: 'pendente', diagnostico: d }), true);
+});
+
+ok('startup_failure é do dono (segredo/permissão que o boletim não lê)', () => {
+  const d = dit('pendente', run({ status: 'completed', conclusion: 'startup_failure' }));
+  assert.strictEqual(d.classe, 'precisa-do-dono');
+  assert.match(d.acao, /segredo|permiss/);
+});
+
+ok('repetição que não chegou a rodar: repito eu mesmo, sem o dono', () => {
+  const d = dit('pendente', run({ status: 'completed', conclusion: 'success', run_attempt: 1 }));
+  assert.strictEqual(d.classe, 'explicada');
+  assert.strictEqual(d.acao, 'pedir-de-novo');
+  assert.strictEqual(precisaDoDono({ pendencia: pend(), situacao: 'pendente', diagnostico: d }), false);
+});
+
+ok('ainda rodando agora não é motivo para acordar o dono', () => {
+  const d = dit('pendente', run({ status: 'in_progress', run_started_at: new Date().toISOString() }));
+  assert.strictEqual(d.classe, 'explicada');
+  assert.strictEqual(d.acao, 'esperar');
+  assert.strictEqual(precisaDoDono({ pendencia: pend(), situacao: 'pendente', diagnostico: d }), false);
+});
+
+ok('execução presa além do limite é do dono, e a frase diz há quanto tempo', () => {
+  const velho = new Date(Date.now() - LIMITE_PRESA_MS - 3600000).toISOString();
+  const d = dit('pendente', Object.assign(run({ status: 'queued' }), { created_at: velho, updated_at: velho }), { agora: Date.now() });
+  assert.strictEqual(d.classe, 'precisa-do-dono');
+  assert.match(d.porque, /7h|6h/);
+});
+
+ok('tempo sem resposta, sozinho, não escala mais: quem manda é o diagnóstico', () => {
+  const antiga = { pendencia: pend({ rodadas: 9 }), situacao: 'pendente',
+    diagnostico: { classe: 'explicada', porque: 'x', acao: 'esperar', fechar: false } };
+  assert.strictEqual(precisaDoDono(antiga), false);
+});
+
+ok('sem diagnóstico (chamada antiga) o comportamento anterior continua', () => {
+  assert.strictEqual(precisaDoDono({ pendencia: pend({ rodadas: 1 }), situacao: 'pendente' }), true);
+});
+
+ok('o boletim diagnostica ANTES de decidir quem precisa do dono', () => {
+  const fonte = ler('tools/boletim-de-falhas.js');
+  const iDiag = fonte.indexOf('1b. DIAGNÓSTICO');
+  const iEsc = fonte.indexOf('precisaDoDono(c)');
+  assert(iDiag > -1 && iEsc > -1, 'faltou o passo de diagnóstico ou a escalada');
+  assert(iDiag < iEsc, 'escalou antes de diagnosticar — é exatamente o defeito que isso conserta');
+  assert.match(fonte, /c\.diagnostico = diagnosticar\(c, \{ execucao, ultimaDoMesmoFluxo, agora: agoraMs \}\)/);
 });
 
 console.log('\ncontrato do resultado das repetições: ' + certos + '/' + (certos + falhas));
