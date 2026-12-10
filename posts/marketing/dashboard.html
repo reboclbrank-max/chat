@@ -7,7 +7,8 @@
 <style>
   * { box-sizing: border-box; margin: 0; padding: 0; }
   body { font-family: 'Segoe UI', Roboto, Arial, sans-serif; background: #0a0a0a; color: #e8e6e1; padding: 20px; }
-  h1 { color: #d4af37; margin-bottom: 20px; font-size: 2rem; }
+  h1 { color: #d4af37; margin-bottom: 8px; font-size: 2rem; }
+  .sub { color: #aba69c; font-size: 0.9rem; margin-bottom: 20px; }
   .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 20px; margin-bottom: 30px; }
   .card { background: #14120e; border: 1px solid rgba(212,175,55,.32); border-radius: 12px; padding: 20px; }
   .card h3 { color: #f0d97a; margin-bottom: 12px; font-size: 1.1rem; }
@@ -20,16 +21,16 @@
   .tabela td { padding: 8px; border-bottom: 1px solid rgba(212,175,55,.1); font-size: 0.9rem; }
   .sucesso { color: #4caf50; }
   .falha { color: #f44336; }
-  .alerta { background: rgba(244, 67, 54, 0.1); border: 1px solid rgba(244, 67, 54, 0.3); border-radius: 8px; padding: 12px; margin-top: 10px; color: #f44336; font-size: 0.9rem; }
-  .ok { background: rgba(76, 175, 80, 0.1); border: 1px solid rgba(76, 175, 80, 0.3); border-radius: 8px; padding: 12px; margin-top: 10px; color: #4caf50; font-size: 0.9rem; }
-  .btn { display: inline-block; background: #d4af37; color: #0a0a0a; padding: 8px 16px; border-radius: 6px; text-decoration: none; font-weight: bold; margin-top: 10px; }
-  .btn:hover { background: #f0d97a; }
+  .aviso { background: rgba(255, 193, 7, 0.08); border: 1px solid rgba(255, 193, 7, 0.35); border-radius: 8px; padding: 12px; margin-top: 10px; color: #f0d97a; font-size: 0.9rem; line-height: 1.45; }
+  .limites { color: #aba69c; font-size: 0.9rem; line-height: 1.6; }
+  .limites li { margin-left: 18px; margin-bottom: 6px; }
   .atualizado { font-size: 0.8rem; color: #aba69c; margin-top: 10px; }
+  code { background: #1c1a15; padding: 2px 6px; border-radius: 4px; color: #f0d97a; }
 </style>
 </head>
 <body>
 <h1>📊 Dashboard de Marketing — Rebocl Brank</h1>
-<p class="atualizado">Atualizado automaticamente pelos backups de publicação e métricas das redes</p>
+<p class="sub">Este painel mostra <strong>somente o que está no repositório</strong>: o resumo de métricas e o catálogo de conteúdos evergreen. Não inventa número e não afirma nada sobre o que não leu.</p>
 
 <div class="sessao">
   <h2>📈 Visão Geral</h2>
@@ -55,6 +56,7 @@
       <div class="label">Com pelo menos 1 post</div>
     </div>
   </div>
+  <div id="estado-resumo"></div>
 </div>
 
 <div class="sessao">
@@ -80,44 +82,158 @@
 </div>
 
 <div class="sessao">
-  <h2>🚨 Alertas de Desempenho</h2>
-  <div id="alertas">
-    <p class="ok">Nenhum alerta de queda detectado no momento</p>
-  </div>
+  <h2>📚 Conteúdos Evergreen Disponíveis</h2>
+  <div id="evergreen"><p class="limites">Lendo <code>posts/evergreen/conteudos.json</code>…</p></div>
 </div>
 
 <div class="sessao">
-  <h2>📚 Conteúdos Evergreen Disponíveis</h2>
-  <div id="evergreen">
-    <p>Carregando...</p>
-  </div>
+  <h2>🧭 Limites deste painel</h2>
+  <ul class="limites">
+    <li>Não há fonte de <strong>alertas de queda</strong> aqui: este painel não afirma que está tudo bem nem que algo caiu.</li>
+    <li>O resumo é gerado <strong>sob demanda</strong> (<code>node tools/gerar-metricas-marketing.js</code>) e precisa de merge; sem isso, os cartões ficam em “—”.</li>
+    <li>Os backups de publicação ficam no aparelho que publicou; o repositório não os recebe, então o total pode ficar em zero mesmo com publicações feitas à mão.</li>
+    <li>Nenhum dado sai deste site: as duas leituras são do próprio repositório.</li>
+  </ul>
 </div>
 
+<p class="atualizado" id="rodape">Resumo lido do repositório.</p>
+
 <script>
-// Carregar dados dos backups de publicação
-async function carregarDados() {
-  try {
-    // Ler arquivos publicados (simulado - em produção viria de uma API)
-    const resposta = await fetch('../publicados/', { method: 'OPTIONS' });
-  } catch (e) {}
-
-  // Dados simulados para demonstração — em produção viria do servidor
-  const mock = {
-    total: 0,
-    sucessos: 0,
-    falhas: 0,
-    redes: [],
-    formatos: [],
-    alertas: []
-  };
-
-  document.getElementById('total-publicacoes').textContent = mock.total;
-  document.getElementById('total-sucessos').textContent = mock.sucessos;
-  document.getElementById('total-falhas').textContent = mock.falhas;
-  document.getElementById('redes-ativas').textContent = mock.redes.length;
+// Uma função por responsabilidade; nenhuma leitura fora do próprio repositório.
+function numero(valor) {
+  const n = Number(valor);
+  return Number.isFinite(n) ? n : 0;
 }
 
-carregarDados();
+function preencher(id, valor) {
+  const alvo = document.getElementById(id);
+  if (alvo) alvo.textContent = String(valor);
+}
+
+function linhaTabela(celulas) {
+  const tr = document.createElement('tr');
+  for (const texto of celulas) {
+    const td = document.createElement('td');
+    td.textContent = String(texto);
+    tr.appendChild(td);
+  }
+  return tr;
+}
+
+function aviso(destino, texto) {
+  const caixa = document.getElementById(destino);
+  if (!caixa) return;
+  caixa.textContent = '';
+  const p = document.createElement('p');
+  p.className = 'aviso';
+  p.textContent = texto;
+  caixa.appendChild(p);
+}
+
+async function lerJson(caminho) {
+  const resposta = await fetch(caminho, { cache: 'no-store', headers: { Accept: 'application/json' } });
+  if (!resposta.ok) throw new Error('HTTP ' + resposta.status);
+  return resposta.json();
+}
+
+async function carregarResumo() {
+  let resumo;
+  try {
+    resumo = await lerJson('metricas-resumo.json');
+  } catch (e) {
+    // Sem resumo no repositório não é "zero publicações" — é "não há resumo".
+    // Por isso as tabelas também dizem "sem resumo": tabela vazia seria lida como "zero linhas medidas".
+    aviso('estado-resumo', 'Nenhum resumo encontrado em posts/marketing/metricas-resumo.json. ' +
+      'Gere com "node tools/gerar-metricas-marketing.js" e faça merge; enquanto isso, este painel não tem números para mostrar.');
+    for (const id of ['tabela-redes', 'tabela-formatos']) {
+      const corpo = document.getElementById(id);
+      if (!corpo) continue;
+      const celulas = new Array(id === 'tabela-redes' ? 5 : 4).fill('—');
+      celulas[0] = 'sem resumo';
+      corpo.appendChild(linhaTabela(celulas));
+    }
+    return;
+  }
+  const total = numero(resumo.total);
+  preencher('total-publicacoes', total);
+  preencher('total-sucessos', numero(resumo.sucessos));
+  preencher('total-falhas', numero(resumo.falhas));
+  preencher('redes-ativas', numero(resumo.redesAtivas));
+
+  const corpoRedes = document.getElementById('tabela-redes');
+  const corpoFormatos = document.getElementById('tabela-formatos');
+  const redes = Array.isArray(resumo.porServico) ? resumo.porServico : [];
+  const formatos = Array.isArray(resumo.porFormato) ? resumo.porFormato : [];
+
+  for (const r of redes) {
+    corpoRedes.appendChild(linhaTabela([r.servico || '—', numero(r.total), numero(r.sucessos), numero(r.falhas), numero(r.taxaSucesso) + '%']));
+  }
+  for (const f of formatos) {
+    corpoFormatos.appendChild(linhaTabela([f.formato || '—', numero(f.total), numero(f.sucessos), numero(f.taxaSucesso) + '%']));
+  }
+
+  if (total === 0) {
+    aviso('estado-resumo', 'O resumo existe e está zerado: nenhuma publicação registrada até agora. ' +
+      'Isso é diferente de "tudo certo" — é ausência de dado.');
+  }
+  if (!redes.length) {
+    corpoRedes.appendChild(linhaTabela(['sem registros', 0, 0, 0, '0%']));
+  }
+  if (!formatos.length) {
+    corpoFormatos.appendChild(linhaTabela(['sem registros', 0, 0, '0%']));
+  }
+
+  const rodape = document.getElementById('rodape');
+  if (rodape && resumo.geradoEm) {
+    const quando = new Date(resumo.geradoEm);
+    rodape.textContent = 'Resumo gerado em ' + (Number.isNaN(quando.getTime()) ? String(resumo.geradoEm) : quando.toLocaleString('pt-BR')) + '.';
+  }
+}
+
+async function carregarEvergreen() {
+  const destino = document.getElementById('evergreen');
+  let dados;
+  try {
+    dados = await lerJson('../evergreen/conteudos.json');
+  } catch (e) {
+    destino.textContent = 'Não foi possível ler posts/evergreen/conteudos.json neste momento.';
+    return;
+  }
+  const categorias = (dados && dados.categorias) || {};
+  const nomes = Object.keys(categorias);
+  if (!nomes.length) {
+    destino.textContent = 'O catálogo existe, mas está sem categorias.';
+    return;
+  }
+  destino.textContent = '';
+  const tabela = document.createElement('table');
+  tabela.className = 'tabela';
+  const cabecalho = document.createElement('thead');
+  const linhaCabecalho = document.createElement('tr');
+  for (const titulo of ['Categoria', 'Conteúdos']) {
+    const th = document.createElement('th');
+    th.textContent = titulo;
+    linhaCabecalho.appendChild(th);
+  }
+  cabecalho.appendChild(linhaCabecalho);
+  tabela.appendChild(cabecalho);
+  const corpo = document.createElement('tbody');
+  let total = 0;
+  for (const nome of nomes) {
+    const quantidade = Array.isArray(categorias[nome]) ? categorias[nome].length : 0;
+    total += quantidade;
+    corpo.appendChild(linhaTabela([nome, quantidade]));
+  }
+  tabela.appendChild(corpo);
+  destino.appendChild(tabela);
+  const nota = document.createElement('p');
+  nota.className = 'limites';
+  nota.textContent = total + ' conteúdo(s) evergreen no total — reserva para dias sem novidade.';
+  destino.appendChild(nota);
+}
+
+carregarResumo();
+carregarEvergreen();
 </script>
 </body>
 </html>
