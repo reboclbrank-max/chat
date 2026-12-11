@@ -740,8 +740,11 @@ function mensagemErroSeguro(erro) {
   };
   const codigoLocal = String((erro && erro.codigoLocal) || '');
   if (Object.prototype.hasOwnProperty.call(locais, codigoLocal)) return locais[codigoLocal];
-  if (erro && (erro.name === 'TimeoutError' || erro.name === 'AbortError')) {
+  if (erro && erro.name === 'TimeoutError') {
     return 'O serviço não respondeu a tempo. Nada foi reenviado automaticamente; o texto voltou para o campo de escrever.';
+  }
+  if (erro && erro.name === 'AbortError') {
+    return 'O pedido foi cancelado antes da confirmação. Nada foi reenviado automaticamente; ele pode ter chegado ou não.';
   }
   const status = Number(erro && erro.status);
   if (status === 401) return 'Acesso não autorizado. Confira o token nas configurações.';
@@ -777,11 +780,30 @@ function acompanharEscrita(promessa) {
 // estourar, o pedido é tratado como ambíguo (resultado incerto), igual a 5xx ou queda.
 const TEMPO_LIMITE_API_LEITURA_MS = 15000;
 const TEMPO_LIMITE_API_ESCRITA_MS = 30000;
-function sinalComLimite(metodo, sinalDoChamador) {
-  if (typeof AbortSignal === 'undefined' || typeof AbortSignal.timeout !== 'function') return sinalDoChamador;
-  const doLimite = AbortSignal.timeout(metodo === 'GET' ? TEMPO_LIMITE_API_LEITURA_MS : TEMPO_LIMITE_API_ESCRITA_MS);
-  if (!sinalDoChamador) return doLimite;
-  return typeof AbortSignal.any === 'function' ? AbortSignal.any([sinalDoChamador, doLimite]) : sinalDoChamador;
+// Prazo E cancelamento ao mesmo tempo, sem depender de AbortSignal.any (Safari < 17.4) nem de
+// AbortSignal.timeout (Safari < 16): um AbortController próprio recebe as duas causas e o
+// cancelamento de quem chamou continua valendo. `porTempo()` diz QUAL das duas disparou, para o
+// erro não ser rotulado errado (prazo = ambíguo; cancelamento do chamador = ambíguo também, mas
+// com texto próprio). O relógio é sempre desligado (`limpar`) quando o pedido termina.
+function limiteDeRede(metodo, sinalDoChamador) {
+  const milissegundos = metodo === 'GET' ? TEMPO_LIMITE_API_LEITURA_MS : TEMPO_LIMITE_API_ESCRITA_MS;
+  if (typeof AbortController !== 'function') return { sinal: sinalDoChamador, porTempo: () => false, limpar: () => {} };
+  const controlador = new AbortController();
+  let estourou = false;
+  let temporizador = setTimeout(() => { estourou = true; controlador.abort(); }, milissegundos);
+  const limpar = () => { if (temporizador) { clearTimeout(temporizador); temporizador = null; } };
+  const repassar = () => { limpar(); controlador.abort(); };
+  if (sinalDoChamador) {
+    if (sinalDoChamador.aborted) repassar();
+    else if (typeof sinalDoChamador.addEventListener === 'function') sinalDoChamador.addEventListener('abort', repassar, { once: true });
+  }
+  return { sinal: controlador.signal, porTempo: () => estourou, limpar };
+}
+function erroDePrazo() {
+  const erro = new Error('tempo-limite');
+  erro.name = 'TimeoutError';
+  erro.codigoLocal = 'tempo-limite';
+  return erro;
 }
 function api(caminho, opcoes = {}) {
   if (modoSomenteLocalAtivo()) return Promise.reject(erroLocal('rede-bloqueada-local'));
@@ -791,21 +813,32 @@ function api(caminho, opcoes = {}) {
   const opcoesDaRede = { ...opcoes };
   delete opcoesDaRede.semRepetir;
   const metodo = String(opcoesDaRede.method || 'GET').toUpperCase();
-  const uma = () => fetch(API + caminho, {
-    ...opcoesDaRede,
-    signal: sinalComLimite(metodo, opcoesDaRede.signal),
-    headers: {
-      'Authorization': 'Bearer ' + token,
-      'Accept': 'application/vnd.github+json',
-      'X-GitHub-Api-Version': '2022-11-28',
-      ...(opcoesDaRede.body ? { 'Content-Type': 'application/json' } : {}),
-      ...(opcoesDaRede.headers || {})
+  const uma = async () => {
+    const limite = limiteDeRede(metodo, opcoesDaRede.signal);
+    try {
+      const r = await fetch(API + caminho, {
+        ...opcoesDaRede,
+        signal: limite.sinal,
+        headers: {
+          'Authorization': 'Bearer ' + token,
+          'Accept': 'application/vnd.github+json',
+          'X-GitHub-Api-Version': '2022-11-28',
+          ...(opcoesDaRede.body ? { 'Content-Type': 'application/json' } : {}),
+          ...(opcoesDaRede.headers || {})
+        }
+      });
+      if (!r.ok) throw erroDaApi(r.status);
+      const texto = await r.text();
+      try { return texto ? JSON.parse(texto) : null; } catch (e) { return texto; }
+    } catch (e) {
+      // Aborto pelo NOSSO relógio vira prazo; aborto pedido por quem chamou continua sendo
+      // interrupção (não é o serviço que demorou).
+      if (limite.porTempo() && (!e || e.name === 'AbortError' || e.name === 'TimeoutError')) throw erroDePrazo();
+      throw e;
+    } finally {
+      limite.limpar();
     }
-  }).then(async (r) => {
-    if (!r.ok) throw erroDaApi(r.status);
-    const texto = await r.text();
-    try { return texto ? JSON.parse(texto) : null; } catch (e) { return texto; }
-  });
+  };
   const tentativa = uma().catch((e1) => {
     // Repetir uma escrita após falha ambígua pode duplicar Issue/comentário. Só
     // leituras idempotentes sem parada explícita recebem uma segunda tentativa curta.
@@ -2152,6 +2185,7 @@ const ESTADOS_ENTREGA = Object.freeze({
   'envio-recusado': 'O serviço recusou o envio. Nada foi reenviado automaticamente; confira o acesso antes de decidir tentar de novo.',
   'resultado-incerto': 'Não consegui confirmar o envio. Atualize antes de tentar novamente; sua mensagem não será reenviada automaticamente.',
   'tempo-limite': 'O serviço não respondeu a tempo. Nada foi reenviado automaticamente; pode ter chegado ou não.',
+  'pedido-cancelado': 'O pedido foi cancelado antes da confirmação. Nada foi reenviado automaticamente; ele pode ter chegado ou não.',
   'consulta-interrompida': 'Não consegui confirmar a resposta agora. Atualize mais tarde; sua mensagem não será reenviada automaticamente.',
   'resposta-acelerada': 'Motor acordado agora; a resposta típica sai em ~2 min (latência medida em 31/10/2026).',
   'contingencia-sem-resposta': 'A contingência local não respondeu agora. Sua mensagem não será reenviada automaticamente.'
@@ -2164,7 +2198,8 @@ function estadoEntregaParaErro(erro) {
   const status = Number(erro && erro.status);
   // Respostas 4xx fechadas permitem afirmar que a API recusou o pedido. Queda,
   // timeout, limite e 5xx continuam ambíguos: não tentar novamente automaticamente.
-  if (erro && (erro.name === 'TimeoutError' || erro.name === 'AbortError')) return 'tempo-limite';
+  if (erro && erro.name === 'TimeoutError') return 'tempo-limite';
+  if (erro && erro.name === 'AbortError') return 'pedido-cancelado';
   if (erro && (erro.name === 'TimeoutError' || erro.name === 'AbortError')) return 'tempo-limite';
   return status >= 400 && status < 500 && status !== 408 && status !== 429
     ? 'envio-recusado' : 'resultado-incerto';
@@ -2382,7 +2417,7 @@ async function enviarAgora() {
     } else iniciarPolling({ inicio, evento: 'issue_comment' });
   } catch (e) {
     const voltou = devolverTextoAoCampo(texto);
-    marcarBolhaNaoConfirmada(bolhaDoDono, voltou);
+    marcarBolhaNaoConfirmada(bolhaDoDono, voltou, texto);
     encerrarEstadoEntrega(estadoEntregaParaErro(e), '⚠️ entrega', mensagemErroSeguro(e));
     avisarRascunhoPreservadoAposFalha();
     if (!navigator.onLine && !MODO_LOCAL.ligado) {
@@ -10783,14 +10818,34 @@ function atualizarPainelRascunhos(aviso) {
 // Recuperação do que o dono escreveu. Antes de 10/12/2026, depois de qualquer falha de envio
 // o compositor ficava vazio e o texto existia só dentro de uma bolha que PARECIA enviada —
 // com os rascunhos desligados (padrão) ele não estava em lugar nenhum editável.
-function marcarBolhaNaoConfirmada(bolhaEl, textoVoltou) {
+function marcarBolhaNaoConfirmada(bolhaEl, textoVoltou, textoOriginal) {
   if (!bolhaEl || !bolhaEl.classList) return false;
   bolhaEl.classList.add('nao-confirmada');
   if (!bolhaEl.querySelector('.marca-falha')) {
     const marca = document.createElement('div');
     marca.className = 'marca-falha';
     marca.textContent = '⚠️ não confirmada — o serviço não respondeu que recebeu'
-      + (textoVoltou ? ' · o texto voltou para o campo' : '');
+      + (textoVoltou ? ' · o texto voltou para o campo'
+                     : ' · o campo tinha outro texto e ficou como estava');
+    // Quando o texto NÃO pôde voltar (o dono já estava digitando outra coisa), ele continua
+    // aqui: um botão devolve ao campo se estiver livre e, se não estiver, copia — sempre sem
+    // gravar nada no navegador.
+    if (!textoVoltou && textoOriginal) {
+      const recuperar = document.createElement('button');
+      recuperar.type = 'button';
+      recuperar.className = 'recuperar-texto';
+      recuperar.textContent = '↩ recuperar texto';
+      recuperar.title = 'Devolver esta mensagem ao campo de escrever (ou copiar, se o campo estiver ocupado)';
+      recuperar.setAttribute('aria-label', 'Recuperar o texto desta mensagem não confirmada');
+      recuperar.onclick = () => {
+        if (devolverTextoAoCampo(textoOriginal)) {
+          recuperar.textContent = '✓ no campo';
+          return;
+        }
+        copiarTexto(textoOriginal, recuperar);
+      };
+      marca.appendChild(recuperar);
+    }
     bolhaEl.appendChild(marca);
   }
   bolhaEl.setAttribute('aria-label', 'Sua mensagem — não confirmada');
