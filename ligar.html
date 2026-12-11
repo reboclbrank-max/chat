@@ -2405,6 +2405,7 @@ async function enviarAgora() {
     });
     registrarComentario(c);
     limparRascunhoPorChave(chaveRascunhoAtual(), texto);
+    resolverNaoConfirmadasComTexto(texto);
     limparPreviaArquivoTexto();
     atualizarEstadoEntrega('mensagem-criada');
     // Acorda o trabalhador AGORA. O motor roda em repositório público (minutos
@@ -10830,29 +10831,103 @@ function marcarBolhaNaoConfirmada(bolhaEl, textoVoltou, textoOriginal) {
     marca.textContent = '⚠️ não confirmada — o serviço não respondeu que recebeu'
       + (textoVoltou ? ' · o texto voltou para o campo'
                      : ' · o campo tinha outro texto e ficou como estava');
-    // Quando o texto NÃO pôde voltar (o dono já estava digitando outra coisa), ele continua
-    // aqui: um botão devolve ao campo se estiver livre e, se não estiver, copia — sempre sem
-    // gravar nada no navegador.
-    if (!textoVoltou && textoOriginal) {
-      const recuperar = document.createElement('button');
-      recuperar.type = 'button';
-      recuperar.className = 'recuperar-texto';
-      recuperar.textContent = '↩ recuperar texto';
-      recuperar.title = 'Devolver esta mensagem ao campo de escrever (ou copiar, se o campo estiver ocupado)';
-      recuperar.setAttribute('aria-label', 'Recuperar o texto desta mensagem não confirmada');
-      recuperar.onclick = () => {
-        if (devolverTextoAoCampo(textoOriginal)) {
-          recuperar.textContent = '✓ no campo';
-          return;
-        }
-        copiarTexto(textoOriginal, recuperar);
-      };
-      marca.appendChild(recuperar);
-    }
     bolhaEl.appendChild(marca);
+  }
+  // Os botões ficam SEMPRE na bolha marcada (10/12/2026): antes só existiam quando o texto não
+  // voltava ao campo, e aí, se o dono esvaziasse o campo depois, não havia como trazer o texto
+  // de volta — só copiar. Recuperar devolve ao campo quando ele está livre e copia quando não.
+  if (textoOriginal && !bolhaEl.querySelector('.recuperar-texto')) {
+    const recuperar = document.createElement('button');
+    recuperar.type = 'button';
+    recuperar.className = 'recuperar-texto';
+    recuperar.textContent = '↩ recuperar texto';
+    recuperar.title = 'Devolver esta mensagem ao campo de escrever (ou copiar, se o campo estiver ocupado)';
+    recuperar.setAttribute('aria-label', 'Recuperar o texto desta mensagem não confirmada');
+    recuperar.onclick = () => {
+      if (devolverTextoAoCampo(textoOriginal)) {
+        recuperar.textContent = '✓ no campo';
+        return;
+      }
+      copiarTexto(textoOriginal, recuperar);
+    };
+    bolhaEl.querySelector('.marca-falha').appendChild(recuperar);
+  }
+  if (!bolhaEl.querySelector('.descartar-aviso')) {
+    const descartar = document.createElement('button');
+    descartar.type = 'button';
+    descartar.className = 'descartar-aviso';
+    descartar.textContent = 'descartar aviso';
+    descartar.title = 'Não me avise mais sobre esta mensagem ao fechar a página (o texto continua aqui até você sair)';
+    descartar.setAttribute('aria-label', 'Descartar o aviso de saída para esta mensagem');
+    descartar.onclick = () => descartarAvisoDaBolha(bolhaEl);
+    bolhaEl.querySelector('.marca-falha').appendChild(descartar);
   }
   bolhaEl.setAttribute('aria-label', 'Sua mensagem — não confirmada');
   return true;
+}
+
+// Texto de uma bolha não confirmada que ainda não é considerada resolvida.
+function textoDaBolhaEmRisco(bolhaEl) {
+  if (!bolhaEl || !bolhaEl.classList) return '';
+  if (!bolhaEl.classList.contains('nao-confirmada')) return '';
+  if (bolhaEl.classList.contains('aviso-descartado')) return '';
+  if (bolhaEl.classList.contains('confirmada-depois')) return '';
+  return String(bolhaEl.getAttribute('data-texto-original') || '').trim();
+}
+
+// TODAS as mensagens não confirmadas, não só a última (10/12/2026: depois de uma mensagem B
+// confirmada, a A que falhou continuava na tela sem ninguém avisar de nada).
+function bolhasEmRisco(foraDoCampo) {
+  const msgs = document.getElementById('msgs');
+  if (!msgs) return [];
+  const campo = String(foraDoCampo || '').trim();
+  return Array.prototype.slice.call(msgs.querySelectorAll('.bolha.user')).filter((b) => {
+    const texto = textoDaBolhaEmRisco(b);
+    return !!texto && texto !== campo;
+  });
+}
+
+// Descarte consciente: o dono diz que não quer mais ser avisado sobre esta mensagem. O texto
+// continua na tela (dá para copiar), só deixa de contar no aviso de saída. Nada é gravado.
+function descartarAvisoDaBolha(bolhaEl) {
+  if (!bolhaEl || !bolhaEl.classList) return false;
+  bolhaEl.classList.add('aviso-descartado');
+  const marca = bolhaEl.querySelector('.marca-falha');
+  if (marca) {
+    const aviso = document.createElement('span');
+    aviso.className = 'descartado';
+    aviso.textContent = ' · aviso descartado por você';
+    marca.appendChild(aviso);
+    const botao = marca.querySelector('.descartar-aviso');
+    if (botao) botao.remove();
+  }
+  return true;
+}
+
+// Mensagem confirmada com o MESMO texto de uma não confirmada: é a confirmação daquela, não uma
+// mensagem nova. A pendência acaba e o texto não se perde.
+function resolverNaoConfirmadasComTexto(texto) {
+  const alvo = String(texto || '').trim();
+  if (!alvo) return 0;
+  const msgs = document.getElementById('msgs');
+  if (!msgs) return 0;
+  let resolvidas = 0;
+  Array.prototype.slice.call(msgs.querySelectorAll('.bolha.user.nao-confirmada')).forEach((b) => {
+    if (b.classList.contains('confirmada-depois') || b.classList.contains('aviso-descartado')) return;
+    if (String(b.getAttribute('data-texto-original') || '').trim() !== alvo) return;
+    b.classList.add('confirmada-depois');
+    const marca = b.querySelector('.marca-falha');
+    if (marca) {
+      marca.textContent = '✔ confirmada depois — esta mensagem chegou';
+      const recuperar = marca.querySelector('.recuperar-texto');
+      if (recuperar) recuperar.remove();
+      const descartar = marca.querySelector('.descartar-aviso');
+      if (descartar) descartar.remove();
+    }
+    b.setAttribute('aria-label', 'Sua mensagem — confirmada depois do aviso de falha');
+    resolvidas++;
+  });
+  return resolvidas;
 }
 function devolverTextoAoCampo(texto) {
   const caixa = $('entrada');
@@ -10884,24 +10959,15 @@ function textoDoCampoNaoGuardado() {
   return guardado && String(guardado.texto || '').trim() === texto ? '' : texto;
 }
 
-function textoDaUltimaMensagemNaoConfirmada() {
-  const msgs = document.getElementById('msgs');
-  if (!msgs) return '';
-  const doDono = Array.prototype.slice.call(msgs.querySelectorAll('.bolha.user'));
-  const ultima = doDono[doDono.length - 1];
-  if (!ultima || !ultima.classList.contains('nao-confirmada')) return '';
-  return String(ultima.getAttribute('data-texto-original') || '');
-}
-
 function deveAvisarSaida() {
   try {
     const emAndamento = !!envioEmAndamento || (typeof escritaEmAndamento === 'function' && escritaEmAndamento());
     const noCampo = textoDoCampoNaoGuardado();
-    const naoConfirmada = textoDaUltimaMensagemNaoConfirmada();
     if (emAndamento) return { avisar: true, motivo: 'envio' };
     if (noCampo) return { avisar: true, motivo: 'campo' };
-    // Texto que só existe nesta página porque o envio não foi confirmado e não voltou ao campo.
-    if (naoConfirmada && naoConfirmada.trim() !== noCampo.trim()) return { avisar: true, motivo: 'nao-confirmada' };
+    // Qualquer mensagem não confirmada que ainda esteja fora do campo — não só a última. Uma
+    // mensagem B confirmada depois NÃO apaga o risco da A que falhou antes.
+    if (bolhasEmRisco('').length) return { avisar: true, motivo: 'nao-confirmada' };
     return { avisar: false, motivo: '' };
   } catch (e) {
     return { avisar: false, motivo: 'erro' };

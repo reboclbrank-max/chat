@@ -41,6 +41,13 @@
         "posts": 1,
         "sucessos": 0
       }
+    },
+    "itch": {
+      "4h": {
+        "engajamentoTotal": 300,
+        "posts": 18,
+        "sucessos": 3
+      }
     }
   },
   "palavrasBloqueadas": [
@@ -61,9 +68,154 @@
         "ceifalume"
       ],
       "quando": "2026-11-11T02:46:21.523Z"
+    },
+    {
+      "texto": "build enviado via butler para dono/jogo:windows",
+      "tipo": "post",
+      "rede": "itch",
+      "desempenho": "alto",
+      "jogos": [],
+      "quando": "2026-12-11T04:30:57.330Z"
+    },
+    {
+      "texto": "build enviado via butler para dono/jogo:windows",
+      "tipo": "post",
+      "rede": "itch",
+      "desempenho": "alto",
+      "jogos": [],
+      "quando": "2026-12-11T04:37:06.579Z"
+    },
+    {
+      "texto": "build enviado via butler para dono/jogo:windows",
+      "tipo": "post",
+      "rede": "itch",
+      "desempenho": "alto",
+      "jogos": [],
+      "quando": "2026-12-11T04:45:48.996Z"
     }
   ],
-  "conteudoQueNaoFunciona": [],
+  "conteudoQueNaoFunciona": [
+    {
+      "texto": "interação social no itch.io INDISPONÍVEL: a API oficial não tem comentar/curtir/seguir e este projeto não usa senha principal (pedido: comentar)",
+      "tipo": "post",
+      "rede": "itch",
+      "desempenho": "baixo",
+      "jogos": [],
+      "quando": "2026-12-11T04:30:57.294Z"
+    },
+    {
+      "texto": "interação social no itch.io INDISPONÍVEL: a API oficial não tem comentar/curtir/seguir e este projeto não usa senha principal (pedido: curtir)",
+      "tipo": "post",
+      "rede": "itch",
+      "desempenho": "baixo",
+      "jogos": [],
+      "quando": "2026-12-11T04:30:57.295Z"
+    },
+    {
+      "texto": "build não enviado: sem ITCH_API_KEYS (o butler autentica por chave de API, não por senha)",
+      "tipo": "post",
+      "rede": "itch",
+      "desempenho": "baixo",
+      "jogos": [],
+      "quando": "2026-12-11T04:30:57.331Z"
+    },
+    {
+      "texto": "build não enviado: butler não está instalado neste ambiente",
+      "tipo": "post",
+      "rede": "itch",
+      "desempenho": "baixo",
+      "jogos": [],
+      "quando": "2026-12-11T04:30:57.333Z"
+    },
+    {
+      "texto": "build não enviado: pasta não encontrada (nao-existe)",
+      "tipo": "post",
+      "rede": "itch",
+      "desempenho": "baixo",
+      "jogos": [],
+      "quando": "2026-12-11T04:30:57.333Z"
+    },
+    {
+      "texto": "interação social no itch.io INDISPONÍVEL: a API oficial não tem comentar/curtir/seguir e este projeto não usa senha principal (pedido: comentar)",
+      "tipo": "post",
+      "rede": "itch",
+      "desempenho": "baixo",
+      "jogos": [],
+      "quando": "2026-12-11T04:37:06.542Z"
+    },
+    {
+      "texto": "interação social no itch.io INDISPONÍVEL: a API oficial não tem comentar/curtir/seguir e este projeto não usa senha principal (pedido: curtir)",
+      "tipo": "post",
+      "rede": "itch",
+      "desempenho": "baixo",
+      "jogos": [],
+      "quando": "2026-12-11T04:37:06.543Z"
+    },
+    {
+      "texto": "build não enviado: sem ITCH_API_KEYS (o butler autentica por chave de API, não por senha)",
+      "tipo": "post",
+      "rede": "itch",
+      "desempenho": "baixo",
+      "jogos": [],
+      "quando": "2026-12-11T04:37:06.580Z"
+    },
+    {
+      "texto": "build não enviado: butler não está instalado neste ambiente",
+      "tipo": "post",
+      "rede": "itch",
+      "desempenho": "baixo",
+      "jogos": [],
+      "quando": "2026-12-11T04:37:06.582Z"
+    },
+    {
+      "texto": "build não enviado: pasta não encontrada (nao-existe)",
+      "tipo": "post",
+      "rede": "itch",
+      "desempenho": "baixo",
+      "jogos": [],
+      "quando": "2026-12-11T04:37:06.583Z"
+    },
+    {
+      "texto": "interação social no itch.io INDISPONÍVEL: a API oficial não tem comentar/curtir/seguir e este projeto não usa senha principal (pedido: comentar)",
+      "tipo": "post",
+      "rede": "itch",
+      "desempenho": "baixo",
+      "jogos": [],
+      "quando": "2026-12-11T04:45:48.955Z"
+    },
+    {
+      "texto": "interação social no itch.io INDISPONÍVEL: a API oficial não tem comentar/curtir/seguir e este projeto não usa senha principal (pedido: curtir)",
+      "tipo": "post",
+      "rede": "itch",
+      "desempenho": "baixo",
+      "jogos": [],
+      "quando": "2026-12-11T04:45:48.957Z"
+    },
+    {
+      "texto": "build não enviado: sem ITCH_API_KEYS (o butler autentica por chave de API, não por senha)",
+      "tipo": "post",
+      "rede": "itch",
+      "desempenho": "baixo",
+      "jogos": [],
+      "quando": "2026-12-11T04:45:48.997Z"
+    },
+    {
+      "texto": "build não enviado: butler não está instalado neste ambiente",
+      "tipo": "post",
+      "rede": "itch",
+      "desempenho": "baixo",
+      "jogos": [],
+      "quando": "2026-12-11T04:45:49.000Z"
+    },
+    {
+      "texto": "build não enviado: pasta não encontrada (nao-existe)",
+      "tipo": "post",
+      "rede": "itch",
+      "desempenho": "baixo",
+      "jogos": [],
+      "quando": "2026-12-11T04:45:49.000Z"
+    }
+  ],
   "planosExecutados": [
     {
       "plano": "Lançar campanha",
@@ -74,5 +226,5 @@
   ],
   "versoes": [],
   "criadoEm": "2026-11-11T02:46:21.520Z",
-  "atualizadoEm": "2026-11-11T02:46:21.523Z"
+  "atualizadoEm": "2026-12-11T04:45:49.000Z"
 }
