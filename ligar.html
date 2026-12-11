@@ -740,6 +740,9 @@ function mensagemErroSeguro(erro) {
   };
   const codigoLocal = String((erro && erro.codigoLocal) || '');
   if (Object.prototype.hasOwnProperty.call(locais, codigoLocal)) return locais[codigoLocal];
+  if (erro && (erro.name === 'TimeoutError' || erro.name === 'AbortError')) {
+    return 'O serviço não respondeu a tempo. Nada foi reenviado automaticamente; o texto voltou para o campo de escrever.';
+  }
   const status = Number(erro && erro.status);
   if (status === 401) return 'Acesso não autorizado. Confira o token nas configurações.';
   if (status === 403) return 'O acesso foi recusado ou está temporariamente limitado.';
@@ -768,6 +771,18 @@ function acompanharEscrita(promessa) {
     (erro) => { concluir(); throw erro; }
   );
 }
+// TEMPO LIMITE (medido em 10/12/2026, 390x844, servidor que nunca responde): sem limite, o
+// envio ficava 40 s — e para sempre — em "Enviando mensagem…" com o botão desativado, sem
+// erro e sem saída a não ser recarregar (o que apagava o texto). Isto NÃO reenvia nada: ao
+// estourar, o pedido é tratado como ambíguo (resultado incerto), igual a 5xx ou queda.
+const TEMPO_LIMITE_API_LEITURA_MS = 15000;
+const TEMPO_LIMITE_API_ESCRITA_MS = 30000;
+function sinalComLimite(metodo, sinalDoChamador) {
+  if (typeof AbortSignal === 'undefined' || typeof AbortSignal.timeout !== 'function') return sinalDoChamador;
+  const doLimite = AbortSignal.timeout(metodo === 'GET' ? TEMPO_LIMITE_API_LEITURA_MS : TEMPO_LIMITE_API_ESCRITA_MS);
+  if (!sinalDoChamador) return doLimite;
+  return typeof AbortSignal.any === 'function' ? AbortSignal.any([sinalDoChamador, doLimite]) : sinalDoChamador;
+}
 function api(caminho, opcoes = {}) {
   if (modoSomenteLocalAtivo()) return Promise.reject(erroLocal('rede-bloqueada-local'));
   // Algumas leituras fechadas de observação precisam parar na primeira falha:
@@ -778,6 +793,7 @@ function api(caminho, opcoes = {}) {
   const metodo = String(opcoesDaRede.method || 'GET').toUpperCase();
   const uma = () => fetch(API + caminho, {
     ...opcoesDaRede,
+    signal: sinalComLimite(metodo, opcoesDaRede.signal),
     headers: {
       'Authorization': 'Bearer ' + token,
       'Accept': 'application/vnd.github+json',
@@ -2135,6 +2151,7 @@ const ESTADOS_ENTREGA = Object.freeze({
   'resposta-recebida': 'Resposta recebida.',
   'envio-recusado': 'O serviço recusou o envio. Nada foi reenviado automaticamente; confira o acesso antes de decidir tentar de novo.',
   'resultado-incerto': 'Não consegui confirmar o envio. Atualize antes de tentar novamente; sua mensagem não será reenviada automaticamente.',
+  'tempo-limite': 'O serviço não respondeu a tempo. Nada foi reenviado automaticamente; pode ter chegado ou não.',
   'consulta-interrompida': 'Não consegui confirmar a resposta agora. Atualize mais tarde; sua mensagem não será reenviada automaticamente.',
   'resposta-acelerada': 'Motor acordado agora; a resposta típica sai em ~2 min (latência medida em 31/10/2026).',
   'contingencia-sem-resposta': 'A contingência local não respondeu agora. Sua mensagem não será reenviada automaticamente.'
@@ -2147,6 +2164,8 @@ function estadoEntregaParaErro(erro) {
   const status = Number(erro && erro.status);
   // Respostas 4xx fechadas permitem afirmar que a API recusou o pedido. Queda,
   // timeout, limite e 5xx continuam ambíguos: não tentar novamente automaticamente.
+  if (erro && (erro.name === 'TimeoutError' || erro.name === 'AbortError')) return 'tempo-limite';
+  if (erro && (erro.name === 'TimeoutError' || erro.name === 'AbortError')) return 'tempo-limite';
   return status >= 400 && status < 500 && status !== 408 && status !== 429
     ? 'envio-recusado' : 'resultado-incerto';
 }
@@ -2155,7 +2174,7 @@ function atualizarEstadoEntrega(estado) {
   estadoEntregaAtual = chave;
   const terminal = chave === 'resposta-recebida' || chave === 'envio-recusado' ||
     chave === 'resultado-incerto' || chave === 'consulta-interrompida' || chave === 'contingencia-sem-resposta';
-  pensando(!terminal, textoEstadoEntrega(chave));
+  pensando(!terminal, textoEstadoEntrega(chave), ESTADOS_EM_FILA.indexOf(chave) !== -1);
   return textoEstadoEntrega(chave);
 }
 function encerrarEstadoEntrega(estado, rotulo, detalhe) {
@@ -2189,7 +2208,11 @@ function linhaDaFila(segundos) {
   return espera + ' · acima do p90 medido (379 min) — nada foi perdido, mas vale olhar o motor no GitHub';
 }
 
-function pensando(mostrar, texto) {
+// O relógio "na fila há X" só vale DEPOIS de a mensagem existir no GitHub. Enquanto o
+// pedido ainda está subindo, dizer "na fila há 40 s" faz o dono achar que já foi entregue
+// (medido: 40 s de "Enviando mensagem… — ⏱ na fila há 40 s" com o servidor pendurado).
+const ESTADOS_EM_FILA = Object.freeze(['mensagem-criada', 'conversa-criada', 'aguardando-resposta', 'resposta-acelerada']);
+function pensando(mostrar, texto, emFila) {
   const velho = $('pensando');
   if (velho) velho.remove();
   if (relogioDaEspera) { clearInterval(relogioDaEspera); relogioDaEspera = null; }
@@ -2200,9 +2223,12 @@ function pensando(mostrar, texto) {
   d.className = 'pensando';
   d.setAttribute('role', 'status');
   d.setAttribute('aria-live', 'polite');
+  const comFila = emFila === undefined ? false : !!emFila;
   const desenhar = () => {
     d.innerHTML = '<span class="ponto"></span><span class="ponto"></span><span class="ponto"></span> '
-      + escapar(texto || 'mensagem enviada; aguardando resposta…') + ' — ' + escapar(linhaDaFila((Date.now() - inicioDaEspera) / 1000));
+      + escapar(texto || 'mensagem enviada; aguardando resposta…')
+      + (comFila ? ' — ' + escapar(linhaDaFila((Date.now() - inicioDaEspera) / 1000))
+                 : ' (' + escapar(duracaoCurta((Date.now() - inicioDaEspera) / 1000)) + ')');
   };
   desenhar();
   elMsgs.appendChild(d);
@@ -2263,7 +2289,17 @@ async function acordarMotor(numero) {
 }
 
 
+// Duas escritas concorrentes na mesma conversa sairiam fora de ordem (e o Enter continua
+// chamando enviar() mesmo com o botão desativado). A guarda é só local: nada é enfileirado.
+let envioEmAndamento = false;
+
 async function enviar() {
+  if (envioEmAndamento) return false;
+  envioEmAndamento = true;
+  try { return await enviarAgora(); } finally { envioEmAndamento = false; }
+}
+
+async function enviarAgora() {
   const caixa = $('entrada');
   const texto = caixa.value.trim();
   if (!texto || !conversa) return;
@@ -2323,7 +2359,7 @@ async function enviar() {
   } catch (e) {}
   caixa.value = ''; caixa.style.height = 'auto';
   atualizarContador();
-  bolha('user', texto, new Date().toISOString());
+  const bolhaDoDono = bolha('user', texto, new Date().toISOString());
   rolarFim();
   $('btn-enviar').disabled = true;
   atualizarEstadoEntrega('enviando-mensagem');
@@ -2345,6 +2381,8 @@ async function enviar() {
       emergenciaResponder(conversa);
     } else iniciarPolling({ inicio, evento: 'issue_comment' });
   } catch (e) {
+    const voltou = devolverTextoAoCampo(texto);
+    marcarBolhaNaoConfirmada(bolhaDoDono, voltou);
     encerrarEstadoEntrega(estadoEntregaParaErro(e), '⚠️ entrega', mensagemErroSeguro(e));
     avisarRascunhoPreservadoAposFalha();
     if (!navigator.onLine && !MODO_LOCAL.ligado) {
@@ -10741,6 +10779,32 @@ function atualizarPainelRascunhos(aviso) {
   if (marcar) marcar.checked = optinRascunhosAtivo();
   if (botao) botao.disabled = !quantidade;
   if (status) status.textContent = aviso || mensagemRascunho(quantidade);
+}
+// Recuperação do que o dono escreveu. Antes de 10/12/2026, depois de qualquer falha de envio
+// o compositor ficava vazio e o texto existia só dentro de uma bolha que PARECIA enviada —
+// com os rascunhos desligados (padrão) ele não estava em lugar nenhum editável.
+function marcarBolhaNaoConfirmada(bolhaEl, textoVoltou) {
+  if (!bolhaEl || !bolhaEl.classList) return false;
+  bolhaEl.classList.add('nao-confirmada');
+  if (!bolhaEl.querySelector('.marca-falha')) {
+    const marca = document.createElement('div');
+    marca.className = 'marca-falha';
+    marca.textContent = '⚠️ não confirmada — o serviço não respondeu que recebeu'
+      + (textoVoltou ? ' · o texto voltou para o campo' : '');
+    bolhaEl.appendChild(marca);
+  }
+  bolhaEl.setAttribute('aria-label', 'Sua mensagem — não confirmada');
+  return true;
+}
+function devolverTextoAoCampo(texto) {
+  const caixa = $('entrada');
+  if (!caixa || !texto || !String(texto).trim()) return false;
+  if (String(caixa.value || '').trim()) return false; // nunca sobrescreve o que já está sendo escrito
+  caixa.value = texto;
+  if (typeof ajustarCampoDeEntrada === 'function') ajustarCampoDeEntrada(); else caixa.style.height = 'auto';
+  if (typeof atualizarContador === 'function') atualizarContador();
+  atualizarAvisoRascunho();
+  return true;
 }
 function avisarRascunhoPreservadoAposFalha() {
   if (!optinRascunhosAtivo() || !rascunhoLocalAtual()) return;

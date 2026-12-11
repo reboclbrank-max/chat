@@ -63,6 +63,10 @@
   .msgs{flex:1;overflow-y:auto;padding:14px 12px 150px;display:flex;flex-direction:column;gap:10px}
   .bolha{max-width:86%;border-radius:16px;padding:10px 42px 10px 13px;font-size:14.5px;word-wrap:break-word;overflow-wrap:anywhere;position:relative}
   .bolha.user{align-self:flex-end;background:var(--user);border:1px solid #2f4a66}
+  /* Mensagem cujo envio não foi confirmado: continua na conversa (o dono pode copiar),
+     mas com borda tracejada e uma marca — antes ela era indistinguível de uma enviada. */
+  .bolha.user.nao-confirmada{border:1px dashed #a4692a;background:rgba(164,105,42,.12)}
+  .bolha .marca-falha{margin-top:6px;font-size:11.5px;color:#e0a35c;display:flex;gap:5px;align-items:center}
   .bolha.bot{align-self:flex-start;background:var(--bot);border:1px solid var(--borda)}
   .bolha .quem{font-size:11px;color:var(--texto2);margin-bottom:4px;display:flex;align-items:center;gap:8px}
   .bolha .quem .falar{background:none;border:none;color:var(--ouro);cursor:pointer;font-size:13px;padding:0 2px;min-width:24px;min-height:24px;display:inline-flex;align-items:center;justify-content:center}
