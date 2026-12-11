@@ -1,18 +1,18 @@
 {
   "esquema": "placar-capacidade-v2",
-  "gerado_em": "2026-12-11T03:44:49.042Z",
+  "gerado_em": "2026-12-11T04:16:34.168Z",
   "evidencia": {
     "fonte_estado": "estado/operacional",
     "tipo": "cobertura_estrutural_e_amostras",
     "autonomia_universal": false,
     "entrega_ponta_a_ponta": "nao_medida_por_este_indicador",
     "vigia_observado_em": "2026-12-11T03:42:15.187Z",
-    "qualidade_observada_em": "2026-12-11T03:44:48.557Z",
+    "qualidade_observada_em": "2026-12-11T04:16:33.774Z",
     "vigia_vigente": true,
-    "qualidade_vigente": false
+    "qualidade_vigente": true
   },
   "aviso": "Indicador interno de cobertura; não é resultado observável do produto, não é teste de QI, consciência nem garantia de disponibilidade.",
-  "total_em_100": 91,
+  "total_em_100": 90,
   "canal_real": {
     "nivel": "reteste-controlado-verde",
     "texto": "última rodada controlada: 38/38 PASS; falha ampla anterior preservada: 37/38 PASS, 1 falha(s) (provas/teste-email-r3-2026-10-18-0211.md); ainda não mede satisfação humana; reteste focado de foto mais recente: PASS (amostra única, não substitui a rodada completa)",
@@ -52,8 +52,8 @@
     {
       "nome": "qualidade de respostas",
       "maximo": 20,
-      "pontos": 20,
-      "evidencia": "5 bateria(s) recente(s), média 98%, 0 rota(s) muda(s)",
+      "pontos": 19,
+      "evidencia": "5 amostras rastreáveis, 20 questões distintas, média 96%, 1 rota(s) muda(s)",
       "comoMelhorar": "manter amostras distintas, corrigir regressões e registrar falhas de rota"
     },
     {
@@ -97,14 +97,14 @@
     "itens_vigia_total": 23,
     "vigia_recente": true,
     "baterias": 5,
-    "media_bateria": 98,
-    "qualidade_rastreavel": false,
-    "cobertura_questoes": 19,
+    "media_bateria": 96,
+    "qualidade_rastreavel": true,
+    "cobertura_questoes": 20,
     "respostas_auditadas": 50
   },
   "proximas_melhorias": [
-    "rastreabilidade da qualidade: completar 3 amostras recentes distintas, 30 respostas e 20 questões; fotografia atual: 5 amostra(s), 50 resposta(s), 19 questão(ões). O 100/100 interno não certifica essa rastreabilidade.",
-    "confiabilidade observada: tratar os itens vermelhos do vigia antes de aumentar a cadência"
+    "confiabilidade observada: tratar os itens vermelhos do vigia antes de aumentar a cadência",
+    "qualidade de respostas: manter amostras distintas, corrigir regressões e registrar falhas de rota"
   ],
   "limites": [
     "Serviços gratuitos podem atrasar, interromper agendas ou limitar recursos.",
