@@ -10857,6 +10857,9 @@ function atualizarPainelRascunhos(aviso) {
 function marcarBolhaNaoConfirmada(bolhaEl, textoVoltou, textoOriginal) {
   if (!bolhaEl || !bolhaEl.classList) return false;
   bolhaEl.classList.add('nao-confirmada');
+  // Fica só no DOM (atributo), nunca em localStorage: serve ao aviso de saída e ao botão de
+  // recuperar, e desaparece quando a página fecha.
+  if (textoOriginal) bolhaEl.setAttribute('data-texto-original', textoOriginal);
   if (!bolhaEl.querySelector('.marca-falha')) {
     const marca = document.createElement('div');
     marca.className = 'marca-falha';
@@ -10897,6 +10900,64 @@ function devolverTextoAoCampo(texto) {
   atualizarAvisoRascunho();
   return true;
 }
+// AVISO DE SAÍDA (10/12/2026). Antes disto, fechar ou recarregar a aba não avisava NADA: uma
+// mensagem em envio, um texto que só existe no campo (rascunhos desligados) ou uma mensagem
+// marcada como não confirmada sumiam em silêncio. O aviso é do NAVEGADOR (beforeunload) e não
+// guarda conteúdo nenhum: lê o estado na hora e não escreve em localStorage.
+// Limite honesto: o navegador pode não exibir diálogo (exige interação do usuário na página) e o
+// sistema pode encerrar o processo sem passar por aqui. Isto reduz perda acidental, não protege
+// contra todo fechamento.
+const MENSAGEM_SAIDA = 'Há mensagem sendo enviada ou texto que não foi guardado neste navegador.';
+let avisoDeSaidaInstalado = false;
+
+function textoDoCampoNaoGuardado() {
+  const caixa = $('entrada');
+  const texto = caixa ? String(caixa.value || '').trim() : '';
+  if (!texto) return '';
+  // Rascunhos desligados (o padrão) significam que nada é salvo: o texto só existe na tela.
+  if (!optinRascunhosAtivo()) return texto;
+  const guardado = rascunhoLocalAtual();
+  return guardado && String(guardado.texto || '').trim() === texto ? '' : texto;
+}
+
+function textoDaUltimaMensagemNaoConfirmada() {
+  const msgs = document.getElementById('msgs');
+  if (!msgs) return '';
+  const doDono = Array.prototype.slice.call(msgs.querySelectorAll('.bolha.user'));
+  const ultima = doDono[doDono.length - 1];
+  if (!ultima || !ultima.classList.contains('nao-confirmada')) return '';
+  return String(ultima.getAttribute('data-texto-original') || '');
+}
+
+function deveAvisarSaida() {
+  try {
+    const emAndamento = !!envioEmAndamento || (typeof escritaEmAndamento === 'function' && escritaEmAndamento());
+    const noCampo = textoDoCampoNaoGuardado();
+    const naoConfirmada = textoDaUltimaMensagemNaoConfirmada();
+    if (emAndamento) return { avisar: true, motivo: 'envio' };
+    if (noCampo) return { avisar: true, motivo: 'campo' };
+    // Texto que só existe nesta página porque o envio não foi confirmado e não voltou ao campo.
+    if (naoConfirmada && naoConfirmada.trim() !== noCampo.trim()) return { avisar: true, motivo: 'nao-confirmada' };
+    return { avisar: false, motivo: '' };
+  } catch (e) {
+    return { avisar: false, motivo: 'erro' };
+  }
+}
+
+function instalarAvisoSaida() {
+  if (avisoDeSaidaInstalado) return false;
+  avisoDeSaidaInstalado = true;
+  window.addEventListener('beforeunload', function (evento) {
+    const veredito = deveAvisarSaida();
+    if (!veredito.avisar) return undefined;
+    evento.preventDefault();
+    evento.returnValue = MENSAGEM_SAIDA;
+    return MENSAGEM_SAIDA;
+  });
+  return true;
+}
+instalarAvisoSaida();
+
 function avisarRascunhoPreservadoAposFalha() {
   if (!optinRascunhosAtivo() || !rascunhoLocalAtual()) return;
   atualizarPainelRascunhos('Não consegui confirmar o envio; o rascunho foi mantido somente neste navegador.');
