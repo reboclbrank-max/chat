@@ -4,16 +4,16 @@
   "regras": [
     {
       "faixa": [
-        1516,
-        1539
+        1518,
+        1541
       ],
-      "esperado": "    if (!token) {\n      pensando(true);\n      pensarStream([{ role: 'user', content: texto }], function () {}).then(function (r) {\n        pensando(false);\n        const t = (r && r.texto) || '';\n        if (!t) {\n          // Sem resposta: a mensagem não foi entregue a ninguém. Devolver o texto é mais útil\n          // do que mandar o dono digitar tudo de novo.\n          marcarBolhaNaoConfirmada(bolhaDoDono);\n          const voltou = devolverTextoAoCampo(texto);\n          bolha('bot', 'travei agora — nada saiu deste navegador.' + (voltou ? ' O texto voltou para o campo; é só tentar de novo.' : ''), new Date().toISOString(), '⚡ direto'); rolarFim();\n          return;\n        }\n        bolha('bot', t, new Date().toISOString(), '⚡ direto'); rolarFim();\n        try { const h = JSON.parse(localStorage.getItem('rebocl_direto_h') || '[]'); h.push({ q: 'u', t: texto }); if (t) h.push({ q: 'b', t: t }); localStorage.setItem('rebocl_direto_h', JSON.stringify(h.slice(-60))); } catch (e) {}\n      }).catch(function () {\n        pensando(false);\n        marcarBolhaNaoConfirmada(bolhaDoDono);\n        const voltou = devolverTextoAoCampo(texto);\n        bolha('bot', 'a fiação piscou — nada saiu deste navegador.' + (voltou ? ' O texto voltou para o campo.' : ''), new Date().toISOString(), '⚡'); rolarFim();\n      });\n      return;\n    }",
+      "esperado": "    if (!token) {\n      pensando(true);\n      pensarStream([{ role: 'user', content: texto }], function () {}).then(function (r) {\n        pensando(false);\n        const t = (r && r.texto) || '';\n        if (!t) {\n          // Sem resposta: a mensagem não foi entregue a ninguém. Devolver o texto é mais útil\n          // do que mandar o dono digitar tudo de novo.\n          const voltou = devolverTextoAoCampo(texto);\n          marcarBolhaNaoConfirmada(bolhaDoDono, voltou, texto);\n          bolha('bot', 'travei agora — nada saiu deste navegador.' + (voltou ? ' O texto voltou para o campo; é só tentar de novo.' : ''), new Date().toISOString(), '⚡ direto'); rolarFim();\n          return;\n        }\n        bolha('bot', t, new Date().toISOString(), '⚡ direto'); rolarFim();\n        try { const h = JSON.parse(localStorage.getItem('rebocl_direto_h') || '[]'); h.push({ q: 'u', t: texto }); if (t) h.push({ q: 'b', t: t }); localStorage.setItem('rebocl_direto_h', JSON.stringify(h.slice(-60))); } catch (e) {}\n      }).catch(function () {\n        pensando(false);\n        const voltou = devolverTextoAoCampo(texto);\n        marcarBolhaNaoConfirmada(bolhaDoDono, voltou, texto);\n        bolha('bot', 'a fiação piscou — nada saiu deste navegador.' + (voltou ? ' O texto voltou para o campo.' : ''), new Date().toISOString(), '⚡'); rolarFim();\n      });\n      return;\n    }",
       "novo": "    if (!token) {\n      bolha('bot', '🖐 Falta UMA coisa: as **mãos** (token do dono neste navegador) — é ele que abre teu caderno de conversa. Abre este link **neste navegador**: ' + location.origin + location.pathname.replace(/[^/]*$/, '') + 'limpar.html — aparece MÃOS LIGADAS, e aí me escreve de novo.', new Date().toISOString(), '🖐'); rolarFim();\n      return;\n    }"
     },
     {
       "faixa": [
-        10438,
-        10440
+        10460,
+        10462
       ],
       "esperado": "setTimeout(function () { try { if (token && localStorage.getItem('rebocl_conv') && !conversa) { reabrirUltima(); return; } } catch (e) {}\n  try { if (!token) { abrirConversa(); $('titulo-conv').textContent = '⚡ Direto'; bolha('bot', '📍 **modo direto** — escreva qualquer coisa aí embaixo e eu respondo AQUI mesmo, sem caderno, sem chave, sem nada. Pra falar com a casa inteira (status, acordar, exame), um dia instalamos sua chave — mas pra conversar, agora já vale.', new Date().toISOString(), '⚡'); rolarFim(); } } catch (e) {} }, 1200);",
       "novo": "setTimeout(function () { try { if (token && localStorage.getItem('rebocl_conv') && !conversa) { reabrirUltima(); } } catch (e) {} }, 1200);"

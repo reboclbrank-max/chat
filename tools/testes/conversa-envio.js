@@ -13,9 +13,17 @@
 //  4. MODO DIRETO (sem token): falha do motor devolvia "travei agora — manda de novo" e apagava
 //     o texto, sem devolver nada ao campo.
 //
+// 5. FALHA COM OUTRO TEXTO JÁ DIGITADO (10/12/2026): se o dono já estava escrevendo outra coisa
+//    quando a falha chegou, o texto novo é preservado E o anterior continua recuperável na bolha
+//    marcada (botão "↩ recuperar texto": devolve ao campo se estiver livre, copia se não estiver).
+//    Nada disso é gravado no navegador sem consentimento.
+// 6. NAVEGADOR SEM `AbortSignal.any`/`AbortSignal.timeout`: o prazo e o cancelamento de quem
+//    chamou passam a vir de um AbortController próprio — este arquivo apaga as duas APIs na
+//    página e prova que o envio ainda estoura em erro honesto.
+//
 // O que este arquivo prova agora: o pedido tem prazo e estoura em erro honesto; o texto volta
-// ao campo e a bolha fica marcada como não confirmada; nada é reenviado sozinho; e um Enter
-// repetido não cria dois comentários.
+// ao campo (ou fica recuperável) e a bolha fica marcada como não confirmada; nada é reenviado
+// sozinho; e um Enter repetido não cria dois comentários.
 //
 // Isolamento: todo fetch é substituído por um falso ANTES dos scripts da página; qualquer https
 // está bloqueado no navegador (Network.setBlockedURLs). Nenhum pedido sai da máquina, nenhum
@@ -44,7 +52,7 @@ const blocoEnviar = entre(html, 'async function enviar() {', '\n// Quando o work
 
 ok('o cliente da API aplica prazo ao pedido (não existe envio sem fim)',
   /const TEMPO_LIMITE_API_ESCRITA_MS = \d+/.test(html) && /const TEMPO_LIMITE_API_LEITURA_MS = \d+/.test(html) &&
-  /function sinalComLimite\(/.test(html) && /signal: sinalComLimite\(metodo, opcoesDaRede\.signal\)/.test(html));
+  /function limiteDeRede\(/.test(html) && /signal: limite\.sinal/.test(html) && /limite\.limpar\(\)/.test(html));
 ok('o prazo do envio é generoso o bastante para rede móvel ruim (>= 20 s)',
   Number((html.match(/TEMPO_LIMITE_API_ESCRITA_MS = (\d+)/) || [])[1]) >= 20000);
 ok('estouro de prazo vira estado próprio, não "recusado"',
@@ -63,6 +71,21 @@ ok('nada é reenviado automaticamente depois da falha',
   /Só\s*\n?\s*\/\/ leituras idempotentes|metodo !== 'GET' \|\| semRepetir \|\| !erroTransitorio\(e1\)/.test(html));
 ok('um envio por vez (Enter repetido não abre dois comentários)',
   /let envioEmAndamento = false/.test(html) && /if \(envioEmAndamento\) return false;/.test(html));
+ok('prazo e cancelamento não dependem de AbortSignal.any nem de AbortSignal.timeout',
+  /function limiteDeRede\(metodo, sinalDoChamador\)/.test(html) &&
+  /porTempo: \(\) => estourou/.test(html) && /limpar/.test(html) &&
+  !/AbortSignal\.any\(/.test(html) && !/AbortSignal\.timeout\(/.test(entre(html, 'function limiteDeRede', 'function api(caminho')) &&
+  !/signal: sinalComLimite/.test(html));
+ok('o cancelamento de quem chamou é repassado ao pedido',
+  /addEventListener\('abort', repassar, \{ once: true \}\)/.test(html) && /if \(sinalDoChamador\.aborted\) repassar\(\)/.test(html));
+ok('aborto pelo relógio vira prazo; aborto do chamador não é rotulado de prazo',
+  /function erroDePrazo\(\)/.test(html) && /erro\.name = 'TimeoutError'/.test(html) &&
+  /erro\.name === 'AbortError'\) return 'pedido-cancelado'/.test(html) &&
+  /'pedido-cancelado':/.test(html));
+ok('a bolha não confirmada oferece recuperar o texto quando o campo está ocupado',
+  /function marcarBolhaNaoConfirmada\(bolhaEl, textoVoltou, textoOriginal\)/.test(html) &&
+  /recuperar\.className = 'recuperar-texto'/.test(html) &&
+  /copiarTexto\(textoOriginal, recuperar\)/.test(html));
 ok('o relógio "na fila" só aparece depois de a mensagem existir',
   /const ESTADOS_EM_FILA = Object\.freeze\(\[/.test(html) &&
   /pensando\(!terminal, textoEstadoEntrega\(chave\), ESTADOS_EM_FILA\.indexOf\(chave\) !== -1\)/.test(html) &&
@@ -71,10 +94,19 @@ ok('o relógio "na fila" só aparece depois de a mensagem existir',
 // ── Parte de comportamento: navegador com rede falsa ────────────────────────────────────
 const REDE_FALSA = `
 (() => {
-  // Prazo encurtado só aqui dentro: o teste não espera 30 s de verdade. Se o app deixar de
-  // passar um sinal com prazo, o cenário do servidor pendurado nunca se recupera e o teste falha.
-  const prazoReal = AbortSignal.timeout.bind(AbortSignal);
-  AbortSignal.timeout = (ms) => prazoReal(Math.min(Number(ms) || 0, 1200));
+  // Prazo encurtado só aqui dentro: qualquer espera >= 5 s vira 1,2 s, então o teste não fica
+  // 30 s parado. Se o app deixar de pôr prazo no pedido, o cenário do servidor mudo nunca se
+  // recupera e o teste falha.
+  const setTimeoutReal = window.setTimeout.bind(window);
+  window.setTimeout = (fn, ms) => setTimeoutReal(fn, Number(ms) >= 5000 ? 1200 : (Number(ms) || 0));
+  // Sem diálogo bloqueante e com área de transferência observável.
+  window.alert = (m) => { window.__alertas = (window.__alertas || []).concat(String(m)); };
+  try {
+    Object.defineProperty(navigator, 'clipboard', {
+      configurable: true,
+      value: { writeText: (t) => { window.__copiado = String(t); return Promise.resolve(); } }
+    });
+  } catch (e) {}
   const chamadas = [];
   const estado = { modo: 'ok', atraso: 30 };
   const agora = () => new Date().toISOString();
@@ -171,6 +203,11 @@ if (vigia.unref) vigia.unref();
       botaoDesativado: !!(botao && botao.disabled),
       pensando: pensando ? (pensando.textContent || '').replace(/\\s+/g, ' ').trim() : null,
       marcada: !!marca,
+      bolhaMarcada: (() => { const b = document.querySelector('.bolha.user.nao-confirmada'); return b ? (b.textContent || '').replace(/\s+/g, ' ').trim() : ''; })(),
+      recuperar: !!document.querySelector('.bolha.user .recuperar-texto'),
+      copiado: window.__copiado || null,
+      alertas: window.__alertas || [],
+      armazenado: (() => { try { return JSON.stringify(localStorage); } catch (e) { return ''; } })(),
       ultimaBolha: (() => { const b = document.querySelectorAll('#msgs .bolha'); const u = b[b.length - 1]; return u ? (u.textContent || '').replace(/\\s+/g, ' ').trim().slice(0, 200) : ''; })(),
       posts: window.__rede.posts()
     };
@@ -261,7 +298,72 @@ if (vigia.unref) vigia.unref();
     ok('conversa nova recusada: o texto volta para o campo', primeira.caixa === 'primeira mensagem fictícia que falha', JSON.stringify(primeira.caixa));
     ok('conversa nova recusada: a bolha fica marcada como não confirmada', primeira.marcada === true);
 
-    // 6. Enter repetido
+    // 6. falha de envio enquanto o dono já digitou OUTRO texto
+    await abrirCenario('recusa');
+    await ev(`window.__rede.estado.atraso = 900`);
+    await enviarTexto('texto fictício anterior');
+    await esperar(150);
+    await ev(`(() => { const c = document.getElementById('entrada'); c.value = 'texto novo digitado depois'; c.dispatchEvent(new Event('input', { bubbles: true })); })()`);
+    await esperar(4000);
+    const ocupado = await tela();
+    ok('falha com campo ocupado: o texto novo NÃO é sobrescrito', ocupado.caixa === 'texto novo digitado depois', JSON.stringify(ocupado.caixa));
+    ok('falha com campo ocupado: a bolha diz que o campo tinha outro texto',
+      /o campo tinha outro texto/.test(ocupado.bolhaMarcada), ocupado.bolhaMarcada);
+    ok('falha com campo ocupado: a mensagem anterior continua recuperável (botão)', ocupado.recuperar === true);
+    ok('falha com campo ocupado: nada foi gravado no navegador sem consentimento',
+      !/texto fictício anterior/.test(ocupado.armazenado) && !/texto novo digitado depois/.test(ocupado.armazenado),
+      ocupado.armazenado.slice(0, 120));
+    await ev(`document.querySelector('.bolha.user .recuperar-texto').click()`);
+    await esperar(600);
+    const aposRecuperarOcupado = await tela();
+    ok('recuperar com o campo ocupado copia o texto anterior (não apaga o novo)',
+      aposRecuperarOcupado.copiado === 'texto fictício anterior' && aposRecuperarOcupado.caixa === 'texto novo digitado depois',
+      JSON.stringify({ copiado: aposRecuperarOcupado.copiado, caixa: aposRecuperarOcupado.caixa }));
+    ok('recuperar copiado não é o texto marcado com aviso', !/não confirmada/.test(String(aposRecuperarOcupado.copiado)));
+    await ev(`(() => { const c = document.getElementById('entrada'); c.value = ''; c.dispatchEvent(new Event('input', { bubbles: true })); })()`);
+    await ev(`document.querySelector('.bolha.user .recuperar-texto').click()`);
+    await esperar(600);
+    const aposRecuperarLivre = await tela();
+    ok('recuperar com o campo livre devolve o texto anterior ao campo',
+      aposRecuperarLivre.caixa === 'texto fictício anterior', JSON.stringify(aposRecuperarLivre.caixa));
+
+    // 7. navegador sem AbortSignal.any nem AbortSignal.timeout (Safari antigo)
+    await abrirCenario('pendura');
+    await ev(`(() => { try { delete AbortSignal.any; } catch (e) {} try { delete AbortSignal.timeout; } catch (e) {} return [typeof AbortSignal.any, typeof AbortSignal.timeout]; })()`);
+    ok('as duas APIs foram realmente removidas da página',
+      (await ev(`[typeof AbortSignal.any, typeof AbortSignal.timeout].join(',')`)) === 'undefined,undefined');
+    await enviarTexto('texto fictício sem AbortSignal.any');
+    await esperar(4000);
+    const semAny = await tela();
+    ok('sem AbortSignal.any: o prazo continua valendo (botão volta)', semAny.botaoDesativado === false);
+    ok('sem AbortSignal.any: o texto volta para o campo e a bolha é marcada',
+      semAny.caixa === 'texto fictício sem AbortSignal.any' && semAny.marcada === true, JSON.stringify({ caixa: semAny.caixa, marcada: semAny.marcada }));
+
+    // 8. limiteDeRede: prazo e cancelamento do chamador, isolados
+    const limite = await ev(`(async () => {
+      const porPrazo = limiteDeRede('POST', null);
+      await new Promise((r) => setTimeout(r, 1600));
+      const controle = new AbortController();
+      const porChamador = limiteDeRede('POST', controle.signal);
+      controle.abort();
+      await new Promise((r) => setTimeout(r, 0));
+      const limpo = limiteDeRede('GET', null);
+      limpo.limpar();
+      await new Promise((r) => setTimeout(r, 1600));
+      return {
+        prazoAbortou: porPrazo.sinal.aborted === true,
+        prazoMarcado: porPrazo.porTempo() === true,
+        chamadorAbortou: porChamador.sinal.aborted === true,
+        chamadorNaoEhPrazo: porChamador.porTempo() === false,
+        limparDesliga: limpo.sinal.aborted === false
+      };
+    })()`);
+    ok('prazo: o sinal é abortado e marcado como prazo', limite.prazoAbortou === true && limite.prazoMarcado === true, JSON.stringify(limite));
+    ok('cancelamento do chamador aborta na hora e não é confundido com prazo',
+      limite.chamadorAbortou === true && limite.chamadorNaoEhPrazo === true, JSON.stringify(limite));
+    ok('limpar() desliga o relógio antes de o prazo vencer', limite.limparDesliga === true, JSON.stringify(limite));
+
+    // 9. Enter repetido
     await abrirCenario('ok');
     await enviarTexto('texto fictício enviado três vezes', 3);
     await esperar(3000);

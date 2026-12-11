@@ -66,7 +66,9 @@
   /* Mensagem cujo envio não foi confirmado: continua na conversa (o dono pode copiar),
      mas com borda tracejada e uma marca — antes ela era indistinguível de uma enviada. */
   .bolha.user.nao-confirmada{border:1px dashed #a4692a;background:rgba(164,105,42,.12)}
-  .bolha .marca-falha{margin-top:6px;font-size:11.5px;color:#e0a35c;display:flex;gap:5px;align-items:center}
+  .bolha .marca-falha{margin-top:6px;font-size:11.5px;color:#e0a35c;display:flex;gap:5px;align-items:center;flex-wrap:wrap}
+  .bolha .marca-falha .recuperar-texto{background:none;border:1px solid #a4692a;border-radius:8px;color:#e0a35c;font:inherit;font-size:11.5px;padding:2px 8px;min-height:28px;cursor:pointer}
+  .bolha .marca-falha .recuperar-texto:hover{border-color:#e0a35c}
   .bolha.bot{align-self:flex-start;background:var(--bot);border:1px solid var(--borda)}
   .bolha .quem{font-size:11px;color:var(--texto2);margin-bottom:4px;display:flex;align-items:center;gap:8px}
   .bolha .quem .falar{background:none;border:none;color:var(--ouro);cursor:pointer;font-size:13px;padding:0 2px;min-width:24px;min-height:24px;display:inline-flex;align-items:center;justify-content:center}
