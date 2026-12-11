@@ -1,0 +1,35 @@
+{
+  "quando": "2026-12-11T02:22:01.600Z",
+  "origem": "ao-vivo",
+  "pr": 159,
+  "sha": "7797db76998c67092d02f15a0966fb4d33b753de",
+  "mesclada": false,
+  "mergeSha": null,
+  "titulo": "conversa: envio com prazo, texto devolvido na falha e aviso honesto de fila",
+  "barreira": "success",
+  "arquivos": [
+    "chat-estilos.css",
+    "direto.html",
+    "index.html",
+    "ligar.html",
+    "limpar.html",
+    "paginas/rotas/direto.json",
+    "paginas/rotas/ligar.json",
+    "paginas/rotas/limpar.json",
+    "tools/testes/conversa-envio.js",
+    "tools/testes/estados-entrega-e-falhas.js",
+    "tools/testes/fila-visivel-e-avisos.js",
+    "tools/testes/roda-testes.js"
+  ],
+  "essenciais": [
+    "index.html"
+  ],
+  "hoje": {
+    "decidiria": "recusar",
+    "motivo": "fora da faixa: chat-estilos.css, direto.html, index.html…"
+  },
+  "degrau4": {
+    "decidiria": "recusar",
+    "motivo": "fora até da faixa hipotética: index.html"
+  }
+}
