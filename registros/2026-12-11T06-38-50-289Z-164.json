@@ -1,0 +1,33 @@
+{
+  "quando": "2026-12-11T06:38:50.289Z",
+  "origem": "ao-vivo",
+  "pr": 164,
+  "sha": "7fab8e47d4a74160f6fff45e6f7ac2956e5303ca",
+  "mesclada": false,
+  "mergeSha": null,
+  "titulo": "conversa: resposta de erro não prova não-entrega, e só o id do contrato real confirma",
+  "barreira": "success",
+  "arquivos": [
+    "direto.html",
+    "index.html",
+    "ligar.html",
+    "limpar.html",
+    "paginas/rotas/direto.json",
+    "paginas/rotas/ligar.json",
+    "paginas/rotas/limpar.json",
+    "posts/marketing/aprendizado.json",
+    "tools/testes/aviso-de-saida.js",
+    "tools/testes/conversa-envio.js"
+  ],
+  "essenciais": [
+    "index.html"
+  ],
+  "hoje": {
+    "decidiria": "recusar",
+    "motivo": "fora da faixa: direto.html, index.html, ligar.html…"
+  },
+  "degrau4": {
+    "decidiria": "recusar",
+    "motivo": "fora até da faixa hipotética: index.html"
+  }
+}
