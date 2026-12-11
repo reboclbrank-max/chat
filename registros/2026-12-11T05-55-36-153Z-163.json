@@ -1,0 +1,34 @@
+{
+  "quando": "2026-12-11T05:55:36.153Z",
+  "origem": "ao-vivo",
+  "pr": 163,
+  "sha": "c37ab37daf9614a0e52cbf625a364e85eca81773",
+  "mesclada": true,
+  "mergeSha": "9c15639a75eac9469cf4e7a3b3ba8d16cdddb329",
+  "titulo": "conversa: texto igual NÃO confirma outra mensagem — só o id daquele envio",
+  "barreira": "success",
+  "arquivos": [
+    "chat-estilos.css",
+    "direto.html",
+    "index.html",
+    "ligar.html",
+    "limpar.html",
+    "paginas/rotas/direto.json",
+    "paginas/rotas/ligar.json",
+    "paginas/rotas/limpar.json",
+    "posts/marketing/aprendizado.json",
+    "tools/testes/aviso-de-saida.js",
+    "tools/testes/conversa-envio.js"
+  ],
+  "essenciais": [
+    "index.html"
+  ],
+  "hoje": {
+    "decidiria": "recusar",
+    "motivo": "PR não está aberta"
+  },
+  "degrau4": {
+    "decidiria": "recusar",
+    "motivo": "fora até da faixa hipotética: index.html"
+  }
+}
