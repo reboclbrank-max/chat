@@ -112,7 +112,8 @@ const REDE_FALSA = `
   const servidor = { comentarios: [], issues: [] };
   const estado = { modo: 'ok', atraso: 30 };
   const agora = () => new Date().toISOString();
-  const issue = (n) => ({ number: n, title: 'Conversa fictícia', body: 'primeira mensagem fictícia',
+  // Contrato real da API: a issue tem 'id' (global) e 'number' (por repositório).
+  const issue = (n) => ({ id: 7000 + n, number: n, title: 'Conversa fictícia', body: 'primeira mensagem fictícia',
     created_at: '2026-12-01T10:00:00Z', updated_at: '2026-12-01T10:00:00Z', comments: 0, state: 'open',
     html_url: 'https://exemplo.invalido/issues/' + n, user: { login: 'ficticio', type: 'User' }, labels: [] });
   let id = 900;
@@ -125,18 +126,22 @@ const REDE_FALSA = `
     const metodo = String((opcoes && opcoes.method) || 'GET').toUpperCase();
     const p = partes(url);
     if (metodo === 'POST' && ehComentario(p)) {
+      let corpoDoPedido = '';
+      try { corpoDoPedido = String(JSON.parse((opcoes && opcoes.body) || '{}').body || ''); } catch (e) {}
       if (estado.modo === 'recusa') return corpo({ message: 'Validation Failed' }, 422);
       if (estado.modo === 'erro500') return corpo({ message: 'boom' }, 500);
       if (estado.modo === 'pendura') return new Promise(() => {});
       // “Chegou ao servidor, mas a resposta se perdeu”: o comentário É criado aqui e a resposta
       // nunca volta (o app só vê o próprio prazo estourar).
       if (estado.modo === 'perde-resposta') {
-        let corpoDoPedido = '';
-        try { corpoDoPedido = String(JSON.parse(opcoes && opcoes.body || '{}').body || ''); } catch (e) {}
         servidor.comentarios.push({ id: ++id, body: corpoDoPedido, quando: agora() });
         return new Promise(() => {});
       }
-      return corpo({ id: ++id, body: '', created_at: agora(), user: { login: 'ficticio' } }, 201);
+      // 201 sem id nenhum: o app não pode confirmar nada com isso.
+      if (estado.modo === 'sem-id') return corpo({ body: corpoDoPedido, created_at: agora() }, 201);
+      // 201 com id, mas de outro corpo: a resposta não é deste envio.
+      if (estado.modo === 'id-de-outra-mensagem') return corpo({ id: ++id, body: 'outra mensagem fictícia', created_at: agora(), user: { login: 'ficticio' } }, 201);
+      return corpo({ id: ++id, body: corpoDoPedido, created_at: agora(), user: { login: 'ficticio' } }, 201);
     }
     if (metodo === 'POST' && p[p.length - 1] === 'issues') {
       if (estado.modo === 'recusa') return corpo({ message: 'Validation Failed' }, 422);

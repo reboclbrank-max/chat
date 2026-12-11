@@ -52,6 +52,11 @@
         "engajamentoTotal": 200,
         "posts": 12,
         "sucessos": 2
+      },
+      "6h": {
+        "engajamentoTotal": 100,
+        "posts": 6,
+        "sucessos": 1
       }
     }
   },
@@ -113,6 +118,14 @@
       "desempenho": "alto",
       "jogos": [],
       "quando": "2026-12-11T05:42:07.782Z"
+    },
+    {
+      "texto": "build enviado via butler para dono/jogo:windows",
+      "tipo": "post",
+      "rede": "itch",
+      "desempenho": "alto",
+      "jogos": [],
+      "quando": "2026-12-11T06:24:45.757Z"
     }
   ],
   "conteudoQueNaoFunciona": [
@@ -315,6 +328,46 @@
       "desempenho": "baixo",
       "jogos": [],
       "quando": "2026-12-11T05:42:07.785Z"
+    },
+    {
+      "texto": "interação social no itch.io INDISPONÍVEL: a API oficial não tem comentar/curtir/seguir e este projeto não usa senha principal (pedido: comentar)",
+      "tipo": "post",
+      "rede": "itch",
+      "desempenho": "baixo",
+      "jogos": [],
+      "quando": "2026-12-11T06:24:45.718Z"
+    },
+    {
+      "texto": "interação social no itch.io INDISPONÍVEL: a API oficial não tem comentar/curtir/seguir e este projeto não usa senha principal (pedido: curtir)",
+      "tipo": "post",
+      "rede": "itch",
+      "desempenho": "baixo",
+      "jogos": [],
+      "quando": "2026-12-11T06:24:45.720Z"
+    },
+    {
+      "texto": "build não enviado: sem ITCH_API_KEYS (o butler autentica por chave de API, não por senha)",
+      "tipo": "post",
+      "rede": "itch",
+      "desempenho": "baixo",
+      "jogos": [],
+      "quando": "2026-12-11T06:24:45.758Z"
+    },
+    {
+      "texto": "build não enviado: butler não está instalado neste ambiente",
+      "tipo": "post",
+      "rede": "itch",
+      "desempenho": "baixo",
+      "jogos": [],
+      "quando": "2026-12-11T06:24:45.760Z"
+    },
+    {
+      "texto": "build não enviado: pasta não encontrada (nao-existe)",
+      "tipo": "post",
+      "rede": "itch",
+      "desempenho": "baixo",
+      "jogos": [],
+      "quando": "2026-12-11T06:24:45.760Z"
     }
   ],
   "planosExecutados": [
@@ -327,5 +380,5 @@
   ],
   "versoes": [],
   "criadoEm": "2026-11-11T02:46:21.520Z",
-  "atualizadoEm": "2026-12-11T05:42:07.785Z"
+  "atualizadoEm": "2026-12-11T06:24:45.760Z"
 }
