@@ -106,7 +106,8 @@ testa('o relógio da fila anda na tela e para quando a espera acaba', () => {
   ctx.Date = { now: () => agora };
   vm.runInContext('globalThis.Date = Date;', ctx);
   vm.runInContext('globalThis.mostrar = pensando;', ctx);
-  ctx.mostrar(true, 'aguardando resposta…');
+  // Terceiro argumento: a fila só é anunciada DEPOIS de a mensagem existir (10/12/2026).
+  ctx.mostrar(true, 'aguardando resposta…', true);
   assert(intervalo.fn, 'o relógio precisa ser iniciado');
   assert.equal(intervalo.fn.length, 0);
   const alvo = removidos[removidos.length - 1];
@@ -114,9 +115,16 @@ testa('o relógio da fila anda na tela e para quando a espera acaba', () => {
   agora += 65000;
   intervalo.fn();
   assert.match(alvo.innerHTML, /na fila há 1 min 5 s/);
+  // Antes da mensagem existir no GitHub não há fila para anunciar (medido: 40 s de
+  // "Enviando mensagem… — ⏱ na fila há 40 s" com um servidor que nunca respondeu).
+  removidos.length = 0;
+  ctx.mostrar(true, 'enviando mensagem…');
+  assert.doesNotMatch(removidos[removidos.length - 1].innerHTML, /na fila há/,
+    'durante o envio a tela não pode prometer fila');
+  const limpouAntes = intervalo.limpou;
   ctx.__atual = alvo;
   ctx.mostrar(false);
-  assert.equal(intervalo.limpou, 1, 'ao encerrar, o relógio é desligado');
+  assert.equal(intervalo.limpou, limpouAntes + 1, 'ao encerrar, o relógio é desligado');
 });
 
 // ---------------------------------------------------------------- aviso ≠ conversa (executada)

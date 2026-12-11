@@ -21,7 +21,7 @@ function testa(nome, fn) {
 function fonte(nome) { return fs.readFileSync(path.join(raiz, nome), 'utf8'); }
 function trechoEstados(src) {
   const inicio = src.indexOf('const ESTADOS_ENTREGA = Object.freeze({');
-  const fim = src.indexOf('\nfunction pensando(mostrar, texto) {', inicio);
+  const fim = src.indexOf('\nfunction pensando(mostrar, texto', inicio);
   assert(inicio >= 0 && fim > inicio, 'máquina de entrega não encontrada');
   return src.slice(inicio, fim);
 }
