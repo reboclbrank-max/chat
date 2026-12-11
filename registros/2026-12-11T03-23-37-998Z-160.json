@@ -1,0 +1,32 @@
+{
+  "quando": "2026-12-11T03:23:37.998Z",
+  "origem": "ao-vivo",
+  "pr": 160,
+  "sha": "f493133e7a33e360ca4c223e15895ccf9d707438",
+  "mesclada": false,
+  "mergeSha": null,
+  "titulo": "conversa: texto anterior recuperável com o campo ocupado, e prazo sem AbortSignal.any",
+  "barreira": "success",
+  "arquivos": [
+    "chat-estilos.css",
+    "direto.html",
+    "index.html",
+    "ligar.html",
+    "limpar.html",
+    "paginas/rotas/direto.json",
+    "paginas/rotas/ligar.json",
+    "paginas/rotas/limpar.json",
+    "tools/testes/conversa-envio.js"
+  ],
+  "essenciais": [
+    "index.html"
+  ],
+  "hoje": {
+    "decidiria": "recusar",
+    "motivo": "fora da faixa: chat-estilos.css, direto.html, index.html…"
+  },
+  "degrau4": {
+    "decidiria": "recusar",
+    "motivo": "fora até da faixa hipotética: index.html"
+  }
+}
