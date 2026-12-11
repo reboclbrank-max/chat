@@ -1,13 +1,13 @@
 {
   "esquema": "placar-capacidade-v2",
-  "gerado_em": "2026-12-10T01:21:57.160Z",
+  "gerado_em": "2026-12-11T03:44:49.042Z",
   "evidencia": {
     "fonte_estado": "estado/operacional",
     "tipo": "cobertura_estrutural_e_amostras",
     "autonomia_universal": false,
     "entrega_ponta_a_ponta": "nao_medida_por_este_indicador",
-    "vigia_observado_em": "2026-12-10T00:39:48.717Z",
-    "qualidade_observada_em": "2026-12-10T01:21:56.891Z",
+    "vigia_observado_em": "2026-12-11T03:42:15.187Z",
+    "qualidade_observada_em": "2026-12-11T03:44:48.557Z",
     "vigia_vigente": true,
     "qualidade_vigente": false
   },
@@ -53,14 +53,14 @@
       "nome": "qualidade de respostas",
       "maximo": 20,
       "pontos": 20,
-      "evidencia": "5 bateria(s) recente(s), média 100%, 0 rota(s) muda(s)",
+      "evidencia": "5 bateria(s) recente(s), média 98%, 0 rota(s) muda(s)",
       "comoMelhorar": "manter amostras distintas, corrigir regressões e registrar falhas de rota"
     },
     {
       "nome": "confiabilidade observada",
       "maximo": 20,
       "pontos": 11,
-      "evidencia": "10/22 itens OK; vigia recente",
+      "evidencia": "10/23 itens OK; vigia recente",
       "comoMelhorar": "tratar os itens vermelhos do vigia antes de aumentar a cadência"
     },
     {
@@ -94,10 +94,10 @@
   ],
   "sinais": {
     "itens_vigia_ok": 10,
-    "itens_vigia_total": 22,
+    "itens_vigia_total": 23,
     "vigia_recente": true,
     "baterias": 5,
-    "media_bateria": 100,
+    "media_bateria": 98,
     "qualidade_rastreavel": false,
     "cobertura_questoes": 19,
     "respostas_auditadas": 50
