@@ -1,0 +1,32 @@
+{
+  "quando": "2026-12-11T04:06:50.224Z",
+  "origem": "ao-vivo",
+  "pr": 161,
+  "sha": "b4639fd72f4e7f494b57890c9a7650c5d06f5462",
+  "mesclada": false,
+  "mergeSha": null,
+  "titulo": "saída: avisar antes de fechar/recarregar com envio em voo, texto solto ou mensagem não confirmada",
+  "barreira": "success",
+  "arquivos": [
+    "direto.html",
+    "index.html",
+    "ligar.html",
+    "limpar.html",
+    "paginas/rotas/direto.json",
+    "paginas/rotas/ligar.json",
+    "paginas/rotas/limpar.json",
+    "tools/testes/aviso-de-saida.js",
+    "tools/testes/roda-testes.js"
+  ],
+  "essenciais": [
+    "index.html"
+  ],
+  "hoje": {
+    "decidiria": "recusar",
+    "motivo": "fora da faixa: direto.html, index.html, ligar.html…"
+  },
+  "degrau4": {
+    "decidiria": "recusar",
+    "motivo": "fora até da faixa hipotética: index.html"
+  }
+}
