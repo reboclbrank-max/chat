@@ -1,5 +1,5 @@
 {
- "verificado_em": "2026-12-11T02:21:04.012Z",
+ "verificado_em": "2026-12-11T03:42:15.187Z",
  "itens": {
   "Página do chat": {
    "ok": true,
@@ -37,10 +37,9 @@
    "evidencia": "turno-ativo"
   },
   "Bateria do cérebro": {
-   "ok": true,
-   "falhas": 0,
-   "causa": "saudavel",
-   "evidencia": "bateria-recem-executada"
+   "ok": false,
+   "falhas": 1,
+   "causa": "bateria-atrasada"
   },
   "Boletim de falhas": {
    "ok": true,
@@ -52,7 +51,7 @@
    "ok": true,
    "falhas": 0,
    "causa": "saudavel",
-   "evidencia": "pagina-respondendo"
+   "evidencia": "checagem-limitada"
   },
   "itch Prancheta": {
    "ok": true,
@@ -125,6 +124,11 @@
    "falhas": 0,
    "causa": "saudavel",
    "evidencia": "caixa-sem-pendencia"
+  }
+ },
+ "recuperacoes": {
+  "exame": {
+   "ultima_tentativa_em": "2026-12-11T03:42:15.187Z"
   }
  }
 }
