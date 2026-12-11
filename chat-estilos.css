@@ -75,6 +75,8 @@
   .bolha.user.confirmada-depois{border:1px solid #2f6a45;background:rgba(47,106,69,.14)}
   .bolha.user.confirmada-depois .marca-falha{color:#8fd6a6}
   .bolha.user.aviso-descartado{border-style:dotted}
+  .bolha.user.envio-confirmado{border:1px solid #2f6a45;background:rgba(47,106,69,.10)}
+  .bolha .marca-falha .mesmo-texto{color:#e0c05c;font-style:italic}
   .bolha.bot{align-self:flex-start;background:var(--bot);border:1px solid var(--borda)}
   .bolha .quem{font-size:11px;color:var(--texto2);margin-bottom:4px;display:flex;align-items:center;gap:8px}
   .bolha .quem .falar{background:none;border:none;color:var(--ouro);cursor:pointer;font-size:13px;padding:0 2px;min-width:24px;min-height:24px;display:inline-flex;align-items:center;justify-content:center}

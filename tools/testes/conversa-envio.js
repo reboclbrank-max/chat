@@ -83,7 +83,7 @@ ok('aborto pelo relógio vira prazo; aborto do chamador não é rotulado de praz
   /erro\.name === 'AbortError'\) return 'pedido-cancelado'/.test(html) &&
   /'pedido-cancelado':/.test(html));
 ok('a bolha não confirmada oferece recuperar o texto quando o campo está ocupado',
-  /function marcarBolhaNaoConfirmada\(bolhaEl, textoVoltou, textoOriginal\)/.test(html) &&
+  /function marcarBolhaNaoConfirmada\(bolhaEl, textoVoltou, textoOriginal, opcoes\)/.test(html) &&
   /recuperar\.className = 'recuperar-texto'/.test(html) &&
   /copiarTexto\(textoOriginal, recuperar\)/.test(html));
 ok('o relógio "na fila" só aparece depois de a mensagem existir',
@@ -108,6 +108,8 @@ const REDE_FALSA = `
     });
   } catch (e) {}
   const chamadas = [];
+  // O que o SERVIDOR fictício recebeu — separa “chegou e a resposta se perdeu” de “não chegou”.
+  const servidor = { comentarios: [], issues: [] };
   const estado = { modo: 'ok', atraso: 30 };
   const agora = () => new Date().toISOString();
   const issue = (n) => ({ number: n, title: 'Conversa fictícia', body: 'primeira mensagem fictícia',
@@ -126,6 +128,14 @@ const REDE_FALSA = `
       if (estado.modo === 'recusa') return corpo({ message: 'Validation Failed' }, 422);
       if (estado.modo === 'erro500') return corpo({ message: 'boom' }, 500);
       if (estado.modo === 'pendura') return new Promise(() => {});
+      // “Chegou ao servidor, mas a resposta se perdeu”: o comentário É criado aqui e a resposta
+      // nunca volta (o app só vê o próprio prazo estourar).
+      if (estado.modo === 'perde-resposta') {
+        let corpoDoPedido = '';
+        try { corpoDoPedido = String(JSON.parse(opcoes && opcoes.body || '{}').body || ''); } catch (e) {}
+        servidor.comentarios.push({ id: ++id, body: corpoDoPedido, quando: agora() });
+        return new Promise(() => {});
+      }
       return corpo({ id: ++id, body: '', created_at: agora(), user: { login: 'ficticio' } }, 201);
     }
     if (metodo === 'POST' && p[p.length - 1] === 'issues') {
@@ -157,7 +167,7 @@ const REDE_FALSA = `
   };
   try { Object.defineProperty(navigator, 'serviceWorker', { value: undefined, configurable: true }); } catch (e) {}
   window.sendBeacon = () => true;
-  window.__rede = { estado, chamadas,
+  window.__rede = { estado, chamadas, servidor,
     posts: () => chamadas.filter((c) => c.metodo === 'POST' && c.url.split('?')[0].endsWith('/comments')).length,
     limpar: () => { chamadas.length = 0; } };
 })();

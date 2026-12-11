@@ -186,86 +186,211 @@ ok('o evento é cancelado (é o que faz o navegador perguntar)',
     const naoConfirmada = JSON.parse(await ev('JSON.stringify(deveAvisarSaida())'));
     ok('mensagem não confirmada, fora do campo, mantém o aviso', naoConfirmada.avisar === true && naoConfirmada.motivo === 'nao-confirmada', JSON.stringify(naoConfirmada));
 
-    // 9. CENÁRIO A/B (10/12/2026): A falha e fica recuperável; DEPOIS uma mensagem DIFERENTE (B)
-    //    é confirmada. A continua em risco — antes, uma B confirmada apagava o aviso e A morria
-    //    em silêncio no primeiro recarregamento.
+    // 9. CENÁRIO A/B (12/12/2026): A falha e fica recuperável; depois uma mensagem B com o MESMO
+    //    texto é confirmada. Texto igual NÃO é o mesmo envio: A continua sem confirmação, o aviso
+    //    continua valendo e nada é reenviado sozinho. O que confirma é o id daquele envio.
+    const conversaFicticia = async (n) => { await ev(`window.abrir(${n}, 'Conversa fictícia')`); await esperar(1400); };
+    const enviar = async (texto) => {
+      await ev(`(() => { const c = document.getElementById('entrada'); c.value = ${JSON.stringify(texto)}; c.dispatchEvent(new Event('input', { bubbles: true })); })()`);
+      await ev(`document.getElementById('entrada').dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }))`);
+    };
+    const limparCampo = async () => ev(`(() => { const c = document.getElementById('entrada'); c.value = ''; c.dispatchEvent(new Event('input', { bubbles: true })); })()`);
+    const retrato = () => ev(`(() => Array.prototype.slice.call(document.querySelectorAll('#msgs .bolha.user')).map(function (b) {
+      var m = b.querySelector('.marca-falha');
+      var n = b.querySelector('.mesmo-texto');
+      return {
+        conteudo: String(b.textContent || '').replace(/\\s+/g, ' ').trim().slice(0, 60),
+        original: b.getAttribute('data-texto-original') || '',
+        envio: b.getAttribute('data-envio-id') || '',
+        conversa: b.getAttribute('data-conversa') || '',
+        marcada: b.classList.contains('nao-confirmada'),
+        confirmada: b.classList.contains('envio-confirmado'),
+        descartada: b.classList.contains('aviso-descartado'),
+        textoDaMarca: m ? String(m.textContent || '').replace(/\\s+/g, ' ').trim() : '',
+        nota: n ? String(n.textContent || '').trim() : '',
+        temRecuperar: !!b.querySelector('.recuperar-texto'),
+        temDescartar: !!b.querySelector('.descartar-aviso')
+      };
+    }))()`);
+    const registrosDoEnvio = async (texto) => JSON.parse(await ev(`(() => JSON.stringify(enviosDoDono
+      .filter(function (x) { return x.texto === ${JSON.stringify(texto)}; })
+      .map(function (x) { return { id: x.id, estado: x.estado, idServidor: x.idServidor, conversa: x.conversa }; })))()`));
+    const registroEmAberto = async (texto) => (await registrosDoEnvio(texto)).find((r) => r.estado !== 'confirmada') || null;
+
+    // 9a. A recusada pelo serviço: marcada, recuperável, aviso valendo
     await abrir({ texto: '' });
-    await ev(`window.abrir(1, 'Conversa fictícia')`);
-    await esperar(1200);
+    await conversaFicticia(1);
     await ev(`window.__rede.estado.modo = 'recusa'; window.__rede.limpar()`);
-    await ev(`(() => { const c = document.getElementById('entrada'); c.value = 'mensagem A que falha'; c.dispatchEvent(new Event('input', { bubbles: true })); })()`);
-    await ev(`document.getElementById('entrada').dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }))`);
+    await enviar('mensagem A que falha');
     await esperar(2500);
-    await ev(`(() => { const c = document.getElementById('entrada'); c.value = ''; c.dispatchEvent(new Event('input', { bubbles: true })); })()`);
-    const aEmRisco = JSON.parse(await ev('JSON.stringify(deveAvisarSaida())'));
-    ok('A (que falhou) fora do campo mantém o aviso', aEmRisco.avisar === true && aEmRisco.motivo === 'nao-confirmada', JSON.stringify(aEmRisco));
+    await limparCampo();
+    const riscoA = JSON.parse(await ev('JSON.stringify(deveAvisarSaida())'));
+    const aMarcada = (await retrato()).find((r) => r.original === 'mensagem A que falha');
+    ok('A recusada pelo serviço fica marcada, com aviso de saída e os dois botões',
+      riscoA.avisar === true && riscoA.motivo === 'nao-confirmada' && aMarcada && aMarcada.marcada === true &&
+      aMarcada.temRecuperar === true && aMarcada.temDescartar === true, JSON.stringify({ riscoA, aMarcada }));
+    ok('a marca de A diz que o serviço não aceitou (e não promete entrega)',
+      !!aMarcada && /não aceitou/.test(aMarcada.textoDaMarca), aMarcada && aMarcada.textoDaMarca);
 
-    await ev(`window.__rede.estado.modo = 'ok'`);
-    await ev(`(() => { const c = document.getElementById('entrada'); c.value = 'mensagem B confirmada'; c.dispatchEvent(new Event('input', { bubbles: true })); })()`);
-    await ev(`document.getElementById('entrada').dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }))`);
+    // 9b. B, com o MESMO texto, é confirmada — e isso não confirma A
+    await ev(`window.__rede.estado.modo = 'ok'; window.__rede.limpar()`);
+    await enviar('mensagem A que falha');
     await esperar(3000);
-    const depoisDeB = JSON.parse(await ev('JSON.stringify(deveAvisarSaida())'));
-    ok('B confirmada NÃO apaga o risco da A que falhou', depoisDeB.avisar === true && depoisDeB.motivo === 'nao-confirmada', JSON.stringify(depoisDeB));
-    const aAindaRecuperavel = await ev(`(() => {
-      const bolhas = Array.prototype.slice.call(document.querySelectorAll('#msgs .bolha.user'));
-      const a = bolhas.find((b) => (b.getAttribute('data-texto-original') || '').indexOf('mensagem A que falha') === 0);
-      return a ? { existe: true, temRecuperar: !!a.querySelector('.recuperar-texto'), temDescartar: !!a.querySelector('.descartar-aviso'), marcada: a.classList.contains('nao-confirmada') } : { existe: false };
-    })()`);
-    ok('A continua na tela, marcada e com botões depois de B confirmada',
-      aAindaRecuperavel.existe === true && aAindaRecuperavel.marcada === true &&
-      aAindaRecuperavel.temRecuperar === true && aAindaRecuperavel.temDescartar === true, JSON.stringify(aAindaRecuperavel));
+    await limparCampo();
+    const retratoAB = await retrato();
+    const aDepoisDeB = retratoAB.find((r) => r.original === 'mensagem A que falha');
+    const bConfirmada = retratoAB.find((r) => r.confirmada === true && /mensagem A que falha/.test(r.conteudo));
+    const vereditoDepoisDeB = JSON.parse(await ev('JSON.stringify(deveAvisarSaida())'));
+    const postsDepoisDeB = await ev('window.__rede.posts()');
+    const registroADepoisDeB = await registroEmAberto('mensagem A que falha');
+    ok('B com o mesmo texto é confirmada pelo serviço (id próprio)',
+      !!bConfirmada, JSON.stringify(bConfirmada));
+    ok('texto igual NÃO confirma A: ela continua marcada e sem confirmação',
+      !!aDepoisDeB && aDepoisDeB.marcada === true && aDepoisDeB.confirmada === false, JSON.stringify(aDepoisDeB));
+    ok('o aviso de saída continua apontando A como não confirmada',
+      vereditoDepoisDeB.avisar === true && vereditoDepoisDeB.motivo === 'nao-confirmada', JSON.stringify(vereditoDepoisDeB));
+    ok('A recebe a nota de que B foi confirmada e que isso não é a confirmação dela',
+      !!aDepoisDeB && !!bConfirmada && /mesmo texto/.test(aDepoisDeB.nota) && /NÃO confirma/.test(aDepoisDeB.nota),
+      aDepoisDeB && aDepoisDeB.nota);
+    ok('nada foi reenviado sozinho: um único POST nesta rodada', postsDepoisDeB === 1, String(postsDepoisDeB));
+    ok('no registro, A continua em aberto e B tem o id do serviço',
+      !!registroADepoisDeB && registroADepoisDeB.estado !== 'confirmada' && registroADepoisDeB.idServidor === null,
+      JSON.stringify(registroADepoisDeB));
 
-    await ev(`(() => {
-      const bolhas = Array.prototype.slice.call(document.querySelectorAll('#msgs .bolha.user'));
-      const a = bolhas.find((b) => (b.getAttribute('data-texto-original') || '').indexOf('mensagem A que falha') === 0);
-      if (a) a.querySelector('.recuperar-texto').click();
-    })()`);
+    // 9c. A continua recuperável e o descarte é consciente
+    await ev(`(() => { const b = Array.prototype.slice.call(document.querySelectorAll('#msgs .bolha.user'))
+      .find(function (x) { return x.getAttribute('data-texto-original') === 'mensagem A que falha'; });
+      if (b) b.querySelector('.recuperar-texto').click(); })()`);
     await esperar(600);
     ok('recuperar A depois de B devolve o texto de A ao campo',
       (await ev("document.getElementById('entrada').value")) === 'mensagem A que falha',
       JSON.stringify(await ev("document.getElementById('entrada').value")));
-
-    // 10. descarte consciente: o dono diz que não quer mais o aviso sobre A
-    await ev(`(() => { const c = document.getElementById('entrada'); c.value = ''; c.dispatchEvent(new Event('input', { bubbles: true })); })()`);
+    await limparCampo();
     const antesDeDescartar = JSON.parse(await ev('JSON.stringify(deveAvisarSaida())'));
-    await ev(`(() => {
-      const bolhas = Array.prototype.slice.call(document.querySelectorAll('#msgs .bolha.user'));
-      const a = bolhas.find((b) => (b.getAttribute('data-texto-original') || '').indexOf('mensagem A que falha') === 0);
-      if (a) a.querySelector('.descartar-aviso').click();
-    })()`);
+    await ev(`(() => { const b = Array.prototype.slice.call(document.querySelectorAll('#msgs .bolha.user'))
+      .find(function (x) { return x.getAttribute('data-texto-original') === 'mensagem A que falha'; });
+      if (b) b.querySelector('.descartar-aviso').click(); })()`);
     await esperar(400);
     const depoisDeDescartar = JSON.parse(await ev('JSON.stringify(deveAvisarSaida())'));
-    ok('descartar o aviso de A para o aviso de saída', antesDeDescartar.avisar === true && depoisDeDescartar.avisar === false,
+    const aDescartada = (await retrato()).find((r) => r.original === 'mensagem A que falha');
+    const registroADescartado = await registroEmAberto('mensagem A que falha');
+    ok('descartar o aviso de A baixa o veredito (escolha do dono)',
+      antesDeDescartar.avisar === true && depoisDeDescartar.avisar === false,
       JSON.stringify({ antes: antesDeDescartar, depois: depoisDeDescartar }));
-    const aAindaNaTela = await ev(`(() => {
-      const bolhas = Array.prototype.slice.call(document.querySelectorAll('#msgs .bolha.user'));
-      const a = bolhas.find((b) => (b.getAttribute('data-texto-original') || '').indexOf('mensagem A que falha') === 0);
-      return a ? (a.textContent || '').indexOf('aviso descartado por você') !== -1 : false;
-    })()`);
-    ok('descartar não apaga o texto: A continua na tela, com o registro do descarte', aAindaNaTela === true);
+    ok('descartar não apaga o texto: A continua na tela com o registro do descarte',
+      !!aDescartada && /aviso descartado por você/.test(aDescartada.textoDaMarca) && !!registroADescartado &&
+      registroADescartado.estado === 'descartada', JSON.stringify({ aDescartada, registroADescartado }));
 
-    // 11. mesma mensagem reenviada: B é a confirmação da própria A (não é mensagem nova)
+    // 10. A CHEGOU ao servidor, mas a resposta se perdeu (e B igual também chegou)
     await abrir({ texto: '' });
-    await ev(`window.abrir(1, 'Conversa fictícia')`);
-    await esperar(1200);
-    await ev(`window.__rede.estado.modo = 'recusa'; window.__rede.limpar()`);
-    await ev(`(() => { const c = document.getElementById('entrada'); c.value = 'texto fictício repetido'; c.dispatchEvent(new Event('input', { bubbles: true })); })()`);
-    await ev(`document.getElementById('entrada').dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }))`);
-    await esperar(2500);
-    const antesDoReenvio = JSON.parse(await ev('JSON.stringify(deveAvisarSaida())'));
-    await ev(`window.__rede.estado.modo = 'ok'`);
-    await ev(`document.getElementById('entrada').dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }))`);
+    await conversaFicticia(1);
+    await ev(`window.__rede.servidor.comentarios.length = 0; window.__rede.estado.modo = 'perde-resposta'; window.__rede.limpar()`);
+    await enviar('mensagem A com resposta perdida');
+    await esperar(3500);
+    const chegouNoServidor = await ev('window.__rede.servidor.comentarios.length');
+    const aPerdida = (await retrato()).find((r) => r.original === 'mensagem A com resposta perdida');
+    await limparCampo();
+    const vereditoPerdida = JSON.parse(await ev('JSON.stringify(deveAvisarSaida())'));
+    ok('o servidor fictício recebeu A mesmo com a resposta perdida', chegouNoServidor === 1, String(chegouNoServidor));
+    ok('A sem resposta fica marcada e admite que pode já ter chegado',
+      !!aPerdida && aPerdida.marcada === true && /pode já ter chegado/.test(aPerdida.textoDaMarca), aPerdida && aPerdida.textoDaMarca);
+    ok('sem resposta, o aviso de saída continua valendo', vereditoPerdida.avisar === true, JSON.stringify(vereditoPerdida));
+    await ev(`window.__rede.estado.modo = 'ok'; window.__rede.limpar()`);
+    await enviar('mensagem A com resposta perdida');
     await esperar(3000);
-    const depoisDoReenvio = JSON.parse(await ev('JSON.stringify(deveAvisarSaida())'));
-    const marcaResolvida = await ev(`(() => {
-      const b = Array.prototype.slice.call(document.querySelectorAll('#msgs .bolha.user'))
-        .find((x) => (x.getAttribute('data-texto-original') || '').indexOf('texto fictício repetido') === 0);
-      return b ? { confirmada: b.classList.contains('confirmada-depois'), texto: (b.textContent || '').slice(0, 120) } : null;
+    await limparCampo();
+    const depoisDaPerdida = (await retrato()).find((r) => r.original === 'mensagem A com resposta perdida');
+    const vereditoDepoisDaPerdida = JSON.parse(await ev('JSON.stringify(deveAvisarSaida())'));
+    const postsPerdida = await ev('window.__rede.posts()');
+    ok('B igual chegando NÃO transforma A em confirmada (a resposta perdida continua em aberto)',
+      !!depoisDaPerdida && depoisDaPerdida.marcada === true && depoisDaPerdida.confirmada === false,
+      JSON.stringify(depoisDaPerdida));
+    ok('e o aviso continua valendo depois de B igual', vereditoDepoisDaPerdida.avisar === true, JSON.stringify(vereditoDepoisDaPerdida));
+    ok('nenhum reenvio automático de A: um único POST', postsPerdida === 1, String(postsPerdida));
+    ok('com A sem resposta, a nota de B igual avisa que A pode já ter chegado',
+      !!depoisDaPerdida && /mesmo texto/.test(depoisDaPerdida.nota) && /pode já ter chegado/.test(depoisDaPerdida.nota),
+      depoisDaPerdida && depoisDaPerdida.nota);
+
+    // 11. A NÃO chegou (a rede caiu) e B igual chegou
+    await abrir({ texto: '' });
+    await conversaFicticia(1);
+    await ev(`window.__rede.servidor.comentarios.length = 0; window.__rede.estado.modo = 'caiu'; window.__rede.limpar()`);
+    await enviar('mensagem A que não chegou');
+    await esperar(2500);
+    const naoChegouNoServidor = await ev('window.__rede.servidor.comentarios.length');
+    const aCaiu = (await retrato()).find((r) => r.original === 'mensagem A que não chegou');
+    ok('no cenário de queda o servidor fictício não recebeu A', naoChegouNoServidor === 0, String(naoChegouNoServidor));
+    ok('A sem resposta de rede também fica marcada e sem promessa de entrega',
+      !!aCaiu && aCaiu.marcada === true && /pode já ter chegado/.test(aCaiu.textoDaMarca), aCaiu && aCaiu.textoDaMarca);
+    await ev(`window.__rede.estado.modo = 'ok'; window.__rede.limpar()`);
+    await enviar('mensagem A que não chegou');
+    await esperar(3000);
+    await limparCampo();
+    const depoisDaQueda = (await retrato()).find((r) => r.original === 'mensagem A que não chegou');
+    const vereditoQueda = JSON.parse(await ev('JSON.stringify(deveAvisarSaida())'));
+    ok('B igual chegando não confirma A, mesmo quando A não chegou',
+      !!depoisDaQueda && depoisDaQueda.marcada === true && depoisDaQueda.confirmada === false,
+      JSON.stringify(depoisDaQueda));
+    ok('o aviso continua valendo no cenário de queda', vereditoQueda.avisar === true && vereditoQueda.motivo === 'nao-confirmada', JSON.stringify(vereditoQueda));
+
+    // 12. MENSAGENS IGUAIS EM CONVERSAS DIFERENTES: a nota só vale dentro da mesma conversa
+    const notaPorConversa = await ev(`(() => {
+      const msgs = document.getElementById('msgs');
+      const b = document.createElement('article');
+      b.className = 'bolha user nao-confirmada';
+      b.setAttribute('data-conversa', '1');
+      b.setAttribute('data-envio-id', 'envio-ficticio-1');
+      const m = document.createElement('div');
+      m.className = 'marca-falha';
+      m.textContent = 'marca fictícia';
+      b.appendChild(m);
+      msgs.appendChild(b);
+      enviosDoDono.push({ id: 'envio-ficticio-1', texto: 'mensagem igual em outra conversa', conversa: '1', estado: 'incerta', idServidor: null, quando: new Date().toISOString() });
+      const fora = anotarMesmoTextoConfirmado('mensagem igual em outra conversa', 4242, 2);
+      const notaFora = !!b.querySelector('.mesmo-texto');
+      const dentro = anotarMesmoTextoConfirmado('mensagem igual em outra conversa', 4242, 1);
+      const notaDentro = !!b.querySelector('.mesmo-texto');
+      const estado = envioDoDono('envio-ficticio-1').estado;
+      b.remove();
+      return { fora: fora, notaFora: notaFora, dentro: dentro, notaDentro: notaDentro, estado: estado };
     })()`);
-    ok('reenviar o MESMO texto resolve a pendência (é confirmação da própria mensagem)',
-      antesDoReenvio.avisar === true && depoisDoReenvio.avisar === false, JSON.stringify({ antes: antesDoReenvio, depois: depoisDoReenvio }));
-    ok('a bolha antiga passa a dizer que foi confirmada depois',
-      marcaResolvida && marcaResolvida.confirmada === true && /confirmada depois/.test(marcaResolvida.texto), JSON.stringify(marcaResolvida));
+    ok('texto igual em OUTRA conversa não gera nota nem mexe no estado',
+      notaPorConversa.fora === 0 && notaPorConversa.notaFora === false, JSON.stringify(notaPorConversa));
+    ok('na mesma conversa a nota aparece — e o estado continua em aberto',
+      notaPorConversa.dentro === 1 && notaPorConversa.notaDentro === true && notaPorConversa.estado === 'incerta',
+      JSON.stringify(notaPorConversa));
+    // e no fluxo real: A falha na conversa 1, B igual é confirmada na conversa 2
+    await abrir({ texto: '' });
+    await conversaFicticia(1);
+    await ev(`window.__rede.estado.modo = 'recusa'; window.__rede.limpar()`);
+    await enviar('mensagem igual em conversas diferentes');
+    await esperar(2500);
+    await conversaFicticia(2);
+    await ev(`window.__rede.estado.modo = 'ok'; window.__rede.limpar()`);
+    await enviar('mensagem igual em conversas diferentes');
+    await esperar(3000);
+    const registrosConversas = await ev(`(() => JSON.stringify(enviosDoDono.filter(function (r) { return r.texto === 'mensagem igual em conversas diferentes'; })
+      .map(function (r) { return { conversa: r.conversa, estado: r.estado, idServidor: r.idServidor }; })))()`);
+    const lista = JSON.parse(registrosConversas);
+    const naConversa1 = lista.find((r) => String(r.conversa) === '1');
+    const naConversa2 = lista.find((r) => String(r.conversa) === '2');
+    ok('na conversa 1 o envio que falhou continua em aberto; na conversa 2 o envio é o confirmado',
+      !!naConversa1 && naConversa1.estado !== 'confirmada' && naConversa1.idServidor === null &&
+      !!naConversa2 && naConversa2.estado === 'confirmada' && Number(naConversa2.idServidor) > 0,
+      registrosConversas);
+
+    // 13. a confirmação legítima existe e é amarrada ao envio (resposta daquele pedido, com id)
+    await abrir({ texto: '' });
+    await conversaFicticia(1);
+    await ev(`window.__rede.estado.modo = 'ok'; window.__rede.limpar()`);
+    await enviar('envio normal com prova');
+    await esperar(2500);
+    const provaDoEnvio = (await registrosDoEnvio('envio normal com prova')).pop();
+    const bolhaConfirmada = (await retrato()).find((r) => r.confirmada === true && /envio normal com prova/.test(r.conteudo));
+    ok('envio com resposta do serviço fica confirmado COM o id daquele envio',
+      !!provaDoEnvio && provaDoEnvio.estado === 'confirmada' && Number(provaDoEnvio.idServidor) > 0, JSON.stringify(provaDoEnvio));
+    ok('a bolha confirmada não pede aviso nem mostra botão de recuperar',
+      !!bolhaConfirmada && bolhaConfirmada.marcada === false && bolhaConfirmada.temRecuperar === false, JSON.stringify(bolhaConfirmada));
 
     // 10. o aviso é instalado uma vez só
     ok('instalar de novo não duplica o ouvinte', (await ev('instalarAvisoSaida()')) === false);
