@@ -1,0 +1,33 @@
+{
+  "quando": "2026-12-11T04:59:14.270Z",
+  "origem": "ao-vivo",
+  "pr": 162,
+  "sha": "1b11918e32e227e618ea7e12226a8c9a7afb2800",
+  "mesclada": false,
+  "mergeSha": null,
+  "titulo": "saída: mensagem A que falha continua recuperável depois de uma B confirmada",
+  "barreira": "success",
+  "arquivos": [
+    "chat-estilos.css",
+    "direto.html",
+    "index.html",
+    "ligar.html",
+    "limpar.html",
+    "paginas/rotas/direto.json",
+    "paginas/rotas/ligar.json",
+    "paginas/rotas/limpar.json",
+    "posts/marketing/aprendizado.json",
+    "tools/testes/aviso-de-saida.js"
+  ],
+  "essenciais": [
+    "index.html"
+  ],
+  "hoje": {
+    "decidiria": "recusar",
+    "motivo": "fora da faixa: chat-estilos.css, direto.html, index.html…"
+  },
+  "degrau4": {
+    "decidiria": "recusar",
+    "motivo": "fora até da faixa hipotética: index.html"
+  }
+}
