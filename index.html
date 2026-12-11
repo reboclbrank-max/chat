@@ -2418,7 +2418,9 @@ async function enviarAgora() {
       limparRascunhoPorChave('nova', texto);
       limparPreviaArquivoTexto();
       ultimoId = 0;
-      confirmarEnvioDoDono(envioId, nova);
+      if (!confirmarEnvioDoDono(envioId, nova, 'conversa', texto)) {
+        marcarBolhaNaoConfirmada(bolhaDoDono, null, texto, { estado: 'sem-prova', envioId });
+      }
       atualizarEstadoEntrega('conversa-criada');
       if (!TURBO) acordarMotor(nova.number);
       await abrir(nova.number, nova.title, TURBO ? null : { inicio, evento: 'issues' });
@@ -2428,7 +2430,7 @@ async function enviarAgora() {
       }
     } catch (e) {
       const voltou = devolverTextoAoCampo(texto);
-      marcarBolhaNaoConfirmada(bolhaDoDono, voltou, texto, { estado: estadoDoFalha(e), envioId });
+      marcarBolhaNaoConfirmada(bolhaDoDono, voltou, texto, { estado: estadoDoFalha(e), envioId, status: Number(e && e.status) || 0 });
       encerrarEstadoEntrega(estadoEntregaParaErro(e), '⚠️ entrega', mensagemErroSeguro(e));
       avisarRascunhoPreservadoAposFalha();
     } finally { $('btn-enviar').disabled = false; }
@@ -2466,8 +2468,9 @@ async function enviarAgora() {
     limparRascunhoPorChave(chaveRascunhoAtual(), texto);
     // Prova deste envio: a resposta do serviço para ESTE pedido. Texto igual em outra mensagem
     // não confirma nada — no máximo vira uma nota de aviso (sem mudar o estado).
-    confirmarEnvioDoDono(envioId, c);
-    anotarMesmoTextoConfirmado(texto, Number(c && c.id) || 0, conversa);
+    const idConfirmado = confirmarEnvioDoDono(envioId, c, 'comentario', texto);
+    if (idConfirmado) anotarMesmoTextoConfirmado(texto, idConfirmado, conversa);
+    else marcarBolhaNaoConfirmada(bolhaDoDono, null, texto, { estado: 'sem-prova', envioId });
     limparPreviaArquivoTexto();
     atualizarEstadoEntrega('mensagem-criada');
     // Acorda o trabalhador AGORA. O motor roda em repositório público (minutos
@@ -2480,7 +2483,7 @@ async function enviarAgora() {
     } else iniciarPolling({ inicio, evento: 'issue_comment' });
   } catch (e) {
     const voltou = devolverTextoAoCampo(texto);
-    marcarBolhaNaoConfirmada(bolhaDoDono, voltou, texto, { estado: estadoDoFalha(e), envioId });
+    marcarBolhaNaoConfirmada(bolhaDoDono, voltou, texto, { estado: estadoDoFalha(e), envioId, status: Number(e && e.status) || 0 });
     encerrarEstadoEntrega(estadoEntregaParaErro(e), '⚠️ entrega', mensagemErroSeguro(e));
     avisarRascunhoPreservadoAposFalha();
     if (!navigator.onLine && !MODO_LOCAL.ligado) {
@@ -10893,7 +10896,8 @@ function atualizarPainelRascunhos(aviso) {
 function marcarBolhaNaoConfirmada(bolhaEl, textoVoltou, textoOriginal, opcoes) {
   if (!bolhaEl || !bolhaEl.classList) return false;
   const opc = opcoes || {};
-  const estado = opc.estado === 'recusada' || opc.estado === 'nao-enviada' ? opc.estado : 'incerta';
+  const estado = opc.estado === 'recusada' || opc.estado === 'nao-enviada' || opc.estado === 'sem-prova'
+    ? opc.estado : 'incerta';
   bolhaEl.classList.add('nao-confirmada');
   bolhaEl.classList.remove('confirmada-depois');
   // Fica só no DOM (atributo), nunca em localStorage: serve ao aviso de saída e ao botão de
@@ -10901,19 +10905,26 @@ function marcarBolhaNaoConfirmada(bolhaEl, textoVoltou, textoOriginal, opcoes) {
   if (textoOriginal) bolhaEl.setAttribute('data-texto-original', textoOriginal);
   const envioId = opc.envioId || (bolhaEl.getAttribute && bolhaEl.getAttribute('data-envio-id')) || '';
   const registro = envioId ? envioDoDono(envioId) : null;
-  if (registro) { registro.estado = estado; registro.idServidor = null; }
+  if (registro) { registro.estado = estado; registro.idServidor = null; registro.status = Number(opc.status) || 0; }
   if (!bolhaEl.querySelector('.marca-falha')) {
     const marca = document.createElement('div');
     marca.className = 'marca-falha';
-    // Cada estado diz o que se sabe — e só isso. “Incerta” admite que a mensagem pode já ter
-    // chegado; “recusada” não; “não enviada” nem saiu do navegador.
-    marca.textContent = (estado === 'recusada'
-        ? '⚠️ sem confirmação — o serviço respondeu que não aceitou · nada indica que chegou'
+    // Cada estado diz o que se sabe — e só isso:
+    //  · resposta de erro (4xx): houve resposta de erro, mas nada prova que a mensagem NÃO chegou;
+    //  · sem resposta / resposta perdida / 5xx: may have arrived;
+    //  · resposta sem id válido: o serviço falou, mas não identificou esta mensagem;
+    //  · falha local comprovada: nada saiu deste navegador (isto sim é comprovável).
+    const rotulo = estado === 'recusada'
+        ? '⚠️ sem confirmação — o serviço respondeu com erro' + (Number(opc.status) ? ' (HTTP ' + Number(opc.status) + ')' : '') +
+          ' · não dá para garantir que não chegou; confira a conversa antes de reenviar'
         : estado === 'nao-enviada'
           ? '⚠️ sem confirmação — esta mensagem não chegou a sair deste navegador'
-          : '⚠️ sem confirmação — o serviço não respondeu que recebeu · esta mensagem pode já ter chegado')
-      + (textoVoltou ? ' · o texto voltou para o campo'
-                     : ' · o campo tinha outro texto e ficou como estava');
+          : estado === 'sem-prova'
+            ? '⚠️ sem confirmação — o serviço respondeu, mas sem o identificador desta mensagem · o resultado continua incerto'
+            : '⚠️ sem confirmação — o serviço não respondeu que recebeu · esta mensagem pode já ter chegado';
+    const sufixoDoCampo = textoVoltou === true ? ' · o texto voltou para o campo'
+      : textoVoltou === false ? ' · o campo tinha outro texto e ficou como estava' : '';
+    marca.textContent = rotulo + sufixoDoCampo;
     bolhaEl.appendChild(marca);
   }
   // Os botões ficam SEMPRE na bolha marcada (10/12/2026): antes só existiam quando o texto não
@@ -11033,10 +11044,26 @@ function estadoDoFalha(e) {
   return 'incerta';
 }
 // CONFIRMAÇÃO COM PROVA: só a resposta do serviço PARA ESTE envio, com identificador.
-function confirmarEnvioDoDono(envioId, resposta) {
+// Contrato REAL da API (docs.github.com · REST issues/comments, versão 2022-11-28): criar comentário
+// devolve 201 com o objeto do comentário, que traz `id` inteiro e o próprio `body` enviado; criar
+// issue devolve o objeto da issue com `id` e `number`. `number` NÃO identifica comentário algum e
+// não serve como prova; e se o corpo que voltou não é o que enviamos, a resposta é de outra coisa.
+// Sem esse id, o resultado fica em aberto — nunca “confirmado”.
+function idDaRespostaConfirmada(tipo, resposta, texto) {
+  if (!resposta || typeof resposta !== 'object') return 0;
+  const id = Number(resposta.id);
+  if (!Number.isFinite(id) || id <= 0) return 0;
+  if (tipo === 'conversa' && !(Number(resposta.number) > 0)) return 0;
+  if (Object.prototype.hasOwnProperty.call(resposta, 'body')) {
+    const voltou = String(resposta.body == null ? '' : resposta.body);
+    if (voltou.trim() !== String(texto || '').trim()) return 0;
+  }
+  return id;
+}
+function confirmarEnvioDoDono(envioId, resposta, tipo, texto) {
   const registro = envioDoDono(envioId);
-  const idServidor = Number((resposta && (resposta.id || resposta.number)) || 0) || 0;
-  if (!registro || !idServidor) return false;
+  const idServidor = idDaRespostaConfirmada(tipo, resposta, texto);
+  if (!registro || !idServidor) return 0;
   registro.estado = 'confirmada';
   registro.idServidor = idServidor;
   const bolhaEl = bolhaDoEnvio(envioId);
@@ -11048,7 +11075,7 @@ function confirmarEnvioDoDono(envioId, resposta) {
     const marca = bolhaEl.querySelector('.marca-falha');
     if (marca) marca.remove();
   }
-  return true;
+  return idServidor;
 }
 // Outra mensagem com o MESMO texto foi confirmada. Isto é informação, NÃO é confirmação desta:
 // o estado continua em aberto e o aviso continua valendo. Só vale dentro da mesma conversa —
@@ -11059,7 +11086,7 @@ function anotarMesmoTextoConfirmado(texto, idServidor, conversaDoEnvio) {
   const conv = String(conversaDoEnvio == null ? (conversa || 0) : conversaDoEnvio);
   let anotadas = 0;
   enviosDoDono.forEach((registro) => {
-    if (registro.estado !== 'incerta' && registro.estado !== 'recusada') return;
+    if (registro.estado !== 'incerta' && registro.estado !== 'recusada' && registro.estado !== 'sem-prova') return;
     if (String(registro.conversa) !== conv) return;
     if (String(registro.texto).trim() !== alvo) return;
     if (registro.idServidor) return;
@@ -11069,7 +11096,7 @@ function anotarMesmoTextoConfirmado(texto, idServidor, conversaDoEnvio) {
     const nota = document.createElement('span');
     nota.className = 'mesmo-texto';
     nota.textContent = ' · outra mensagem com este mesmo texto foi confirmada pelo serviço (id ' + idServidor +
-      '): isso NÃO confirma esta' + (registro.estado === 'incerta' ? ' — ela pode já ter chegado' : '') + '.';
+      '): isso NÃO confirma esta — o resultado desta continua incerto e ela pode já ter chegado.';
     marca.appendChild(nota);
     anotadas++;
   });

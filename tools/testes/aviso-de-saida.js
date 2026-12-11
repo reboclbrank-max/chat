@@ -229,8 +229,10 @@ ok('o evento é cancelado (é o que faz o navegador perguntar)',
     ok('A recusada pelo serviço fica marcada, com aviso de saída e os dois botões',
       riscoA.avisar === true && riscoA.motivo === 'nao-confirmada' && aMarcada && aMarcada.marcada === true &&
       aMarcada.temRecuperar === true && aMarcada.temDescartar === true, JSON.stringify({ riscoA, aMarcada }));
-    ok('a marca de A diz que o serviço não aceitou (e não promete entrega)',
-      !!aMarcada && /não aceitou/.test(aMarcada.textoDaMarca), aMarcada && aMarcada.textoDaMarca);
+    ok('a marca de A informa a resposta de erro, com o código, sem garantir que não chegou',
+      !!aMarcada && /respondeu com erro/.test(aMarcada.textoDaMarca) && /HTTP 422/.test(aMarcada.textoDaMarca) &&
+      /não dá para garantir que não chegou/.test(aMarcada.textoDaMarca) && !/nada indica que chegou/.test(aMarcada.textoDaMarca),
+      aMarcada && aMarcada.textoDaMarca);
 
     // 9b. B, com o MESMO texto, é confirmada — e isso não confirma A
     await ev(`window.__rede.estado.modo = 'ok'; window.__rede.limpar()`);
@@ -391,6 +393,59 @@ ok('o evento é cancelado (é o que faz o navegador perguntar)',
       !!provaDoEnvio && provaDoEnvio.estado === 'confirmada' && Number(provaDoEnvio.idServidor) > 0, JSON.stringify(provaDoEnvio));
     ok('a bolha confirmada não pede aviso nem mostra botão de recuperar',
       !!bolhaConfirmada && bolhaConfirmada.marcada === false && bolhaConfirmada.temRecuperar === false, JSON.stringify(bolhaConfirmada));
+
+    // 14. CONTRATO DA RESPOSTA: 201 sem id não confirma nada
+    await abrir({ texto: '' });
+    await conversaFicticia(1);
+    await ev(`window.__rede.estado.modo = 'sem-id'; window.__rede.limpar()`);
+    await enviar('resposta sem identificador');
+    await esperar(2500);
+    await limparCampo();
+    const retratoSemId = await retrato();
+    const bolhaSemId = retratoSemId.find((r) => r.confirmada === true && /resposta sem identificador/.test(r.conteudo));
+    const marcaSemId = retratoSemId.find((r) => r.marcada === true && /resposta sem identificador/.test(r.conteudo));
+    const registroSemId = await registroEmAberto('resposta sem identificador');
+    const vereditoSemId = JSON.parse(await ev('JSON.stringify(deveAvisarSaida())'));
+    ok('resposta 201 sem id NÃO confirma a mensagem', !bolhaSemId && !!marcaSemId, JSON.stringify({ bolhaSemId, marcaSemId }));
+    ok('ela fica como "sem o identificador desta mensagem", com resultado incerto',
+      !!marcaSemId && /sem o identificador desta mensagem/.test(marcaSemId.textoDaMarca), marcaSemId && marcaSemId.textoDaMarca);
+    ok('no registro o estado é "sem-prova" e não há id do serviço',
+      !!registroSemId && registroSemId.estado === 'sem-prova' && registroSemId.idServidor === null, JSON.stringify(registroSemId));
+    ok('e o aviso de saída continua valendo', vereditoSemId.avisar === true && vereditoSemId.motivo === 'nao-confirmada', JSON.stringify(vereditoSemId));
+
+    // 15. id que veio com o corpo de OUTRA mensagem também não confirma
+    await abrir({ texto: '' });
+    await conversaFicticia(1);
+    await ev(`window.__rede.estado.modo = 'id-de-outra-mensagem'; window.__rede.limpar()`);
+    await enviar('resposta com corpo trocado');
+    await esperar(2500);
+    await limparCampo();
+    const retratoTrocado = await retrato();
+    const bolhaTrocada = retratoTrocado.find((r) => r.confirmada === true && /resposta com corpo trocado/.test(r.conteudo));
+    const marcaTrocada = retratoTrocado.find((r) => r.marcada === true && /resposta com corpo trocado/.test(r.conteudo));
+    const registroTrocado = await registroEmAberto('resposta com corpo trocado');
+    ok('resposta cujo corpo não é o que enviamos não confirma (id de outra mensagem)',
+      !bolhaTrocada && !!marcaTrocada && !!registroTrocado && registroTrocado.idServidor === null,
+      JSON.stringify({ bolhaTrocada, registroTrocado }));
+
+    // 16. falha COMPROVADAMENTE local mantém a distinção: nada saiu do navegador
+    const marcaLocal = await ev(`(() => {
+      const msgs = document.getElementById('msgs');
+      const b = document.createElement('article');
+      b.className = 'bolha user';
+      msgs.appendChild(b);
+      marcarBolhaNaoConfirmada(b, true, 'texto fictício local', { estado: 'nao-enviada' });
+      const m = b.querySelector('.marca-falha');
+      const t = m ? String(m.textContent || '').replace(/\\s+/g, ' ').trim() : '';
+      b.remove();
+      return t;
+    })()`);
+    ok('falha local comprovada diz que nada saiu deste navegador (e não sugere que chegou)',
+      /não chegou a sair deste navegador/.test(marcaLocal) && !/pode já ter chegado/.test(marcaLocal) &&
+      !/respondeu com erro/.test(marcaLocal), marcaLocal);
+    ok('a distinção dos quatro estados está no código, não só no texto',
+      /estado === 'recusada'/.test(html) && /estado === 'nao-enviada'/.test(html) && /estado === 'sem-prova'/.test(html) &&
+      /idDaRespostaConfirmada/.test(html));
 
     // 10. o aviso é instalado uma vez só
     ok('instalar de novo não duplica o ouvinte', (await ev('instalarAvisoSaida()')) === false);
