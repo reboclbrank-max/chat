@@ -1,0 +1,29 @@
+{
+  "quando": "2026-12-12T12:31:48.067Z",
+  "origem": "ao-vivo",
+  "pr": 165,
+  "sha": "faed6b4cae968e9e6f8d158999dcfe1251a89abd",
+  "mesclada": true,
+  "mergeSha": "0a148c6bd9cbd81434dd58c952aaf3b7495bfa46",
+  "titulo": "Telegram: diagnostico de rede sem vazar url/token/conteudo e resumo do turno por canal",
+  "barreira": "success",
+  "arquivos": [
+    "CONTINUIDADE.md",
+    "tools/email-poll.js",
+    "tools/telegram-chat.js",
+    "tools/testes/roda-testes.js",
+    "tools/testes/telegram-diagnostico.js"
+  ],
+  "essenciais": [
+    "tools/email-poll.js",
+    "tools/telegram-chat.js"
+  ],
+  "hoje": {
+    "decidiria": "recusar",
+    "motivo": "PR não está aberta"
+  },
+  "degrau4": {
+    "decidiria": "recusar",
+    "motivo": "fora até da faixa hipotética: tools/email-poll.js, tools/telegram-chat.js"
+  }
+}
