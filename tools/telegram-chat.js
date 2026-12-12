@@ -6,6 +6,30 @@
 // bot do canal do jogo Ceifalume) recebe uma resposta curta com o canal e o Discord. Grupos e canais são ignorados.
 const NL = '\n';
 const PASTA_CONFIG = 'Rebocl-Config';
+// 🔎 v1.2 (12/12/2026): diagnóstico de rede SEM vazar nada. O log dizia só "fetch failed", o que
+// não distingue DNS de reset, de tempo esgotado do próprio cliente. Agora a linha mostra a causa
+// que o erro já carrega (ex.: EAI_AGAIN, ECONNRESET, UND_ERR_CONNECT_TIMEOUT, AbortError) depois de
+// remover URL, token e texto de mensagem — nada de endereço, segredo ou conteúdo vai para o log.
+function motivoDeRede(e) {
+  const limpa = s => String(s === undefined || s === null ? '' : s)
+    .replace(/https?:\/\/\S+/gi, '[url]')
+    .replace(/bot\d+:[A-Za-z0-9_-]+/g, '[token]')
+    .replace(/\b\d{5,}:[A-Za-z0-9_-]{8,}\b/g, '[token]')
+    .replace(/\s+/g, ' ')
+    .trim();
+  const partes = [];
+  const nome = limpa(e && e.name);
+  if (nome && nome !== 'Error') partes.push(nome.slice(0, 30));
+  const causa = (e && e.cause) || {};
+  const codigo = limpa(causa.code);
+  if (codigo) partes.push(codigo.slice(0, 40));
+  for (const campo of ['errno', 'syscall']) {
+    const v = limpa(causa[campo]);
+    if (v && v !== codigo) partes.push(campo + '=' + v.slice(0, 20));
+  }
+  if (!partes.length) partes.push(limpa(e && e.message).slice(0, 60) || 'sem detalhe');
+  return partes.join(' · ').slice(0, 120);
+}
 const CANAL = 'https://t.me/ceifalume', DISCORD = 'https://discord.gg/AnJr5nqx4K';
 
 function paraTelegramHtml(texto) {   // markdown dos modelos → HTML que o Telegram aceita (b, i, code, pre)
@@ -79,7 +103,10 @@ function criaTelegram(opcoes) {
       'Conversa do dono no Telegram (pareada em ' + new Date().toISOString() + ').'].join('\r\n');
     await c.append(PASTA_CONFIG, Buffer.from(corpo), ['\\Seen']);
   }));
-  const estado = { dono: undefined, tentativas: new Map(), avisados: new Set(), historico: [] };
+  // espera entre tentativas: injetável para teste; o padrão é o mesmo de antes
+  const esperaDe = opcoes.espera || ((erros, e) => (e.codigo === 409 ? 30000 : Math.min(60000, 5000 * erros)));
+  const estado = { dono: undefined, tentativas: new Map(), avisados: new Set(), historico: [],
+    leituras_ok: 0, leituras_falhas: 0, ultimo_motivo: '' };
 
   async function envia(chatId, texto, extra) {
     const blocos = pedacos(texto, 3800);
@@ -220,14 +247,18 @@ function criaTelegram(opcoes) {
       try {
         const lote = await api('getUpdates', { offset, timeout: 50, allowed_updates: ['message', 'edited_message'] }, 70);
         erros = 0;
+        estado.leituras_ok++;
         for (const u of lote) {
           offset = u.update_id + 1;
-          try { await trataAtualizacao(u); } catch (e) { log('📲 Telegram: mensagem falhou (' + String(e.message || e).slice(0, 80) + ')'); }
+          try { await trataAtualizacao(u); } catch (e) { log('📲 Telegram: mensagem falhou (' + motivoDeRede(e) + ')'); }
         }
       } catch (e) {
         erros++;
-        const espera = e.codigo === 409 ? 30000 : Math.min(60000, 5000 * erros);   // 409 = outro turno lendo (troca de turno)
-        if (erros === 1 || erros % 10 === 0) log('📲 Telegram: leitura falhou (' + String(e.message || e).slice(0, 60) + ') — tento de novo em ' + Math.round(espera / 1000) + ' s');
+        // 409 = outro turno lendo (troca de turno) — é espera, não defeito. O resto é rede.
+        const espera = esperaDe(erros, e);
+        estado.leituras_falhas++;
+        estado.ultimo_motivo = motivoDeRede(e);
+        if (erros === 1 || erros % 10 === 0) log('📲 Telegram: leitura falhou (' + estado.ultimo_motivo + ') — ' + estado.leituras_falhas + ' falha(s) no turno; tento de novo em ' + Math.round(espera / 1000) + ' s');
         await new Promise(r => setTimeout(r, espera));
       }
     }
@@ -242,4 +273,4 @@ function inicia(fim) {
   return tg;
 }
 
-module.exports = { criaTelegram, inicia, paraTelegramHtml, pedacos };
+module.exports = { criaTelegram, inicia, paraTelegramHtml, pedacos, motivoDeRede };
