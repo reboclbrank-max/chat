@@ -4,6 +4,34 @@
 >
 > **Retrato consolidado em 2026-10-22.** Ele descreve o estado de `main` após o pacote de segurança, a expansão local, a correção da aferição do teste real de e-mail, a recuperação rápida da interface diante da indisponibilidade observada do trabalhador privado, os rascunhos locais opt-in, a organização local de favoritos e coleções, os backups manuais estritos, a recuperação completa reversível protegida contra fotografia desatualizada, a criação e renomeação estrutural transacionais entre guias, o salvamento e a renomeação comum de arquivo decididos pela fotografia corrente, a importação ativa aditiva decidida pela fotografia persistida, a transferência aditiva de projeto com histórico, a busca explícita entre projetos, a proteção de conflito de arquivo e a Lixeira transacional do Workspace. As saídas operacionais sanitizadas passam a usar o ramo revisável `estado/operacional`, nunca promoção automática em `main`. Antes de agir, confira a `main` remota e o ramo de estado: eles sempre vencem este retrato se algo tiver mudado depois.
 
+## 2026-12-12 — leitura do Telegram: o log agora diz a causa, sem vazar nada
+
+**Defeito medido (leitura de runs, 12/12):** nos 20 turnos completos de `email.yml` entre 07/12 e
+12/12, a linha de falha aparecia **200 vezes em 18 turnos** sempre como `📲 Telegram: leitura falhou
+(fetch failed)` — texto que não distingue DNS de reset de conexão nem de tempo esgotado do próprio
+cliente. E o resumo do turno (`turno encerrado (…)`) não mencionava o canal: um turno com a leitura
+do Telegram quebrada saía igual a um turno saudável.
+
+**O que mudou (`tools/telegram-chat.js`, `tools/email-poll.js`):**
+
+1. `motivoDeRede(e)` mostra a causa que o erro já carrega — `e.name` (ex.: `AbortError`) e
+   `e.cause.code/errno/syscall` (ex.: `EAI_AGAIN`, `ECONNRESET`, `UND_ERR_CONNECT_TIMEOUT`) — depois
+   de remover **URL, token e texto de mensagem**. Nenhum endereço, segredo ou conteúdo entra no log.
+2. `estado.leituras_ok`, `estado.leituras_falhas` e `estado.ultimo_motivo` passam a contar o canal no
+   turno; o log de falha diz quantas já houve.
+3. O resumo do turno ganhou o sufixo `· telegram: N falha(s) de leitura (causa)` / `· telegram:
+   leitura ok (N)` / `· telegram desligado` — o e-mail continua sendo o assunto principal, o turno
+   **não** falha por causa do Telegram (`process.exit` inalterado) e o canal desligado não se
+   confunde com sucesso.
+4. Espera entre tentativas ficou injetável (`opcoes.espera`), com o mesmo padrão de antes (409 = 30 s;
+   senão 5 s × tentativa até 60 s) — só para permitir teste sem espera real.
+
+**Prova:** `tools/testes/telegram-diagnostico.js` (novo, 20/20) roda sem Telegram, sem token e sem
+conteúdo: causa de DNS/reset/abort aparecem, token e URL não, laço sobrevive e volta a ler depois da
+falha, e o resumo separa os canais. `tools/testes/telegram.js` continua 15/15. **Causa raiz do
+`fetch failed` segue NÃO comprovada** — o que existe agora é diagnóstico honesto, não conserto
+afirmado.
+
 ## 2026-11-17 — o placar de 83% do ciclo 3 estava errado; fica retirado
 
 **Número errado não se substitui em silêncio: fica marcado como errado.** O `83%` de kill rate

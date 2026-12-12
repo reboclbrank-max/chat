@@ -119,7 +119,10 @@ const FIM = Date.now() + (5 * 60 + 45) * 60 * 1000;   // 5h45; varredura a cada 
     return;
   }
   escuta();   // ⚡ em paralelo, para sempre (reconecta sozinha)
-  try { require('./telegram-chat.js').inicia(FIM); } catch (e) { console.log('📲 Telegram não iniciou: ' + String(e.message || e).slice(0, 80)); }   // 📲 v4.4
+  // 📲 v4.4 + v4.6 (12/12/2026): guardo o canal para o resumo do turno. Falha do Telegram é falha
+  // DELE: aparece no resumo, não derruba o e-mail e não transforma o turno em sucesso completo.
+  let telegram = null;
+  try { telegram = require('./telegram-chat.js').inicia(FIM); } catch (e) { console.log('📲 Telegram não iniciou: ' + String(e.message || e).slice(0, 80)); }
   let varreduras = 0, respondidos = 0, motivo = 'fim do horário';
   let falhasConsecutivas = 0, falhaFatalDoCiclo = false;
   let proximoAviso = Date.now() + 5 * 60 * 1000;
@@ -172,6 +175,11 @@ const FIM = Date.now() + (5 * 60 + 45) * 60 * 1000;   // 5h45; varredura a cada 
       }
     }
   }
-  console.log('turno encerrado (' + motivo + '):', varreduras, 'varreduras,', respondidos, 'emails respondidos');
+  const tg = (telegram && telegram.estado) ? telegram.estado : null;
+  const linhaTelegram = !tg ? 'telegram desligado'
+    : tg.leituras_falhas
+      ? 'telegram: ' + tg.leituras_falhas + ' falha(s) de leitura (' + (tg.ultimo_motivo || 'sem detalhe') + ')'
+      : 'telegram: leitura ok (' + tg.leituras_ok + ')';
+  console.log('turno encerrado (' + motivo + '):', varreduras, 'varreduras,', respondidos, 'emails respondidos ·', linhaTelegram);
   process.exit(falhaFatalDoCiclo ? 1 : 0);
 })();
