@@ -1,5 +1,5 @@
 {
- "verificado_em": "2026-12-14T13:12:42.128Z",
+ "verificado_em": "2026-12-14T13:53:08.829Z",
  "itens": {
   "Página do chat": {
    "ok": true,
@@ -58,7 +58,7 @@
    "ok": true,
    "falhas": 0,
    "causa": "saudavel",
-   "evidencia": "checagem-limitada"
+   "evidencia": "pagina-respondendo"
   },
   "GitHub API": {
    "ok": false,
@@ -116,9 +116,9 @@
    "causa": "rede-nostr"
   },
   "Gmail IMAP/SMTP": {
-   "ok": false,
-   "falhas": 1,
-   "causa": "sonda-indisponivel"
+   "ok": true,
+   "falhas": 0,
+   "causa": "saudavel"
   },
   "Caixa de e-mail": {
    "ok": true,
