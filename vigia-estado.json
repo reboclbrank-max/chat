@@ -1,5 +1,5 @@
 {
- "verificado_em": "2026-12-14T15:54:50.989Z",
+ "verificado_em": "2026-12-14T16:35:39.861Z",
  "itens": {
   "Página do chat": {
    "ok": true,
@@ -52,7 +52,7 @@
    "ok": true,
    "falhas": 0,
    "causa": "saudavel",
-   "evidencia": "checagem-limitada"
+   "evidencia": "pagina-respondendo"
   },
   "itch Prancheta": {
    "ok": true,
