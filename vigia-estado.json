@@ -1,5 +1,5 @@
 {
- "verificado_em": "2026-12-15T02:46:22.686Z",
+ "verificado_em": "2026-12-15T03:27:02.616Z",
  "itens": {
   "Página do chat": {
    "ok": true,
@@ -43,16 +43,15 @@
    "evidencia": "bateria-recem-executada"
   },
   "Boletim de falhas": {
-   "ok": true,
-   "falhas": 0,
-   "causa": "saudavel",
-   "evidencia": "boletim-recente"
+   "ok": false,
+   "falhas": 1,
+   "causa": "boletim-atrasado"
   },
   "itch Ceifalume": {
    "ok": true,
    "falhas": 0,
    "causa": "saudavel",
-   "evidencia": "pagina-respondendo"
+   "evidencia": "checagem-limitada"
   },
   "itch Prancheta": {
    "ok": true,
@@ -125,6 +124,11 @@
    "falhas": 0,
    "causa": "saudavel",
    "evidencia": "caixa-sem-pendencia"
+  }
+ },
+ "recuperacoes": {
+  "boletim": {
+   "ultima_tentativa_em": "2026-12-15T03:27:02.616Z"
   }
  }
 }
