@@ -1,15 +1,15 @@
 {
   "esquema": "placar-capacidade-v2",
-  "gerado_em": "2026-12-15T08:25:15.340Z",
+  "gerado_em": "2026-12-16T04:59:19.171Z",
   "evidencia": {
     "fonte_estado": "estado/operacional",
     "tipo": "cobertura_estrutural_e_amostras",
     "autonomia_universal": false,
     "entrega_ponta_a_ponta": "nao_medida_por_este_indicador",
-    "vigia_observado_em": "2026-12-15T08:19:03.916Z",
-    "qualidade_observada_em": "2026-12-15T08:25:15.033Z",
+    "vigia_observado_em": "2026-12-16T04:13:57.921Z",
+    "qualidade_observada_em": "2026-12-16T04:59:18.906Z",
     "vigia_vigente": true,
-    "qualidade_vigente": false
+    "qualidade_vigente": true
   },
   "aviso": "Indicador interno de cobertura; não é resultado observável do produto, não é teste de QI, consciência nem garantia de disponibilidade.",
   "total_em_100": 90,
@@ -53,7 +53,7 @@
       "nome": "qualidade de respostas",
       "maximo": 20,
       "pontos": 18,
-      "evidencia": "5 bateria(s) recente(s), média 92%, 3 rota(s) muda(s)",
+      "evidencia": "5 amostras rastreáveis, 28 questões distintas, média 90%, 4 rota(s) muda(s)",
       "comoMelhorar": "manter amostras distintas, corrigir regressões e registrar falhas de rota"
     },
     {
@@ -97,13 +97,12 @@
     "itens_vigia_total": 23,
     "vigia_recente": true,
     "baterias": 5,
-    "media_bateria": 92,
-    "qualidade_rastreavel": false,
-    "cobertura_questoes": 19,
+    "media_bateria": 90,
+    "qualidade_rastreavel": true,
+    "cobertura_questoes": 28,
     "respostas_auditadas": 50
   },
   "proximas_melhorias": [
-    "rastreabilidade da qualidade: completar 3 amostras recentes distintas, 30 respostas e 20 questões; fotografia atual: 5 amostra(s), 50 resposta(s), 19 questão(ões). O 100/100 interno não certifica essa rastreabilidade.",
     "confiabilidade observada: tratar os itens vermelhos do vigia antes de aumentar a cadência",
     "qualidade de respostas: manter amostras distintas, corrigir regressões e registrar falhas de rota"
   ],

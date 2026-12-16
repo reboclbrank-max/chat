@@ -1,27 +1,26 @@
 # Placar de capacidade do Chat
 
-Atualizado: `2026-12-15T08:25:15.340Z`
+Atualizado: `2026-12-16T04:59:19.171Z`
 
 Fonte operacional: `estado/operacional`; cópias em `main` podem ser históricas.
 Esta nota combina cobertura estrutural e amostras; não mede entrega ponta a ponta nem autonomia universal.
-Vigia observado: 2026-12-15T08:19:03.916Z; qualidade observada: 2026-12-15T08:25:15.033Z.
+Vigia observado: 2026-12-16T04:13:57.921Z; qualidade observada: 2026-12-16T04:59:18.906Z.
 
 **Indicador interno: 90/100.** Indicador interno de cobertura; não é resultado observável do produto, não é teste de QI, consciência nem garantia de disponibilidade.
 **Estado do canal real (tráfego controlado):** última rodada controlada: 38/38 PASS; falha ampla anterior preservada: 37/38 PASS, 1 falha(s) (provas/teste-email-r3-2026-10-18-0211.md); ainda não mede satisfação humana; reteste focado de foto mais recente: PASS (amostra única, não substitui a rodada completa).
 
 | Dimensão | Pontos | Evidência |
 |---|---:|---|
-| qualidade de respostas | 18/20 | 5 bateria(s) recente(s), média 92%, 3 rota(s) muda(s) |
+| qualidade de respostas | 18/20 | 5 amostras rastreáveis, 28 questões distintas, média 90%, 4 rota(s) muda(s) |
 | confiabilidade observada | 12/20 | 11/23 itens OK; vigia recente |
 | resiliência e recuperação | 15/15 | vigia=sim, continuidade=sim, barreira=sim |
 | uso seguro de ferramentas | 15/15 | e-mail+Telegram=sim, pesquisa=sim, navegador público=sim |
 | autonomia verificável | 15/15 | bateria=sim, vigia=sim, testes=sim |
 | pesquisa e criatividade aplicada | 15/15 | fontes públicas=sim, web isolada=sim, experimentação=sim |
 
-Rastreabilidade da qualidade: ainda não certificada (5 amostra(s), 50 resposta(s), 19 questão(ões)). A nota interna não vira certificação rastreável nem resultado do produto.
+Medição de qualidade rastreável: 50 respostas auditadas em 28 questões distintas.
 
 ## Próximas melhorias guiadas por sinal
-- rastreabilidade da qualidade: completar 3 amostras recentes distintas, 30 respostas e 20 questões; fotografia atual: 5 amostra(s), 50 resposta(s), 19 questão(ões). O 100/100 interno não certifica essa rastreabilidade.
 - confiabilidade observada: tratar os itens vermelhos do vigia antes de aumentar a cadência
 - qualidade de respostas: manter amostras distintas, corrigir regressões e registrar falhas de rota
 
