@@ -1,5 +1,5 @@
 {
- "verificado_em": "2026-12-15T23:08:31.775Z",
+ "verificado_em": "2026-12-16T00:29:39.532Z",
  "itens": {
   "Página do chat": {
    "ok": true,
@@ -58,7 +58,7 @@
    "ok": true,
    "falhas": 0,
    "causa": "saudavel",
-   "evidencia": "pagina-respondendo"
+   "evidencia": "checagem-limitada"
   },
   "GitHub API": {
    "ok": false,
