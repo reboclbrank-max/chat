@@ -1,5 +1,5 @@
 {
- "verificado_em": "2026-12-16T10:41:37.816Z",
+ "verificado_em": "2026-12-16T11:22:18.982Z",
  "itens": {
   "Página do chat": {
    "ok": true,
@@ -49,16 +49,14 @@
    "evidencia": "boletim-recente"
   },
   "itch Ceifalume": {
-   "ok": true,
-   "falhas": 0,
-   "causa": "saudavel",
-   "evidencia": "checagem-limitada"
+   "ok": false,
+   "falhas": 1,
+   "causa": "sonda-indisponivel"
   },
   "itch Prancheta": {
-   "ok": true,
-   "falhas": 0,
-   "causa": "saudavel",
-   "evidencia": "pagina-respondendo"
+   "ok": false,
+   "falhas": 1,
+   "causa": "sonda-indisponivel"
   },
   "GitHub API": {
    "ok": false,
