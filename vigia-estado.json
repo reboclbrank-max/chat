@@ -1,5 +1,5 @@
 {
- "verificado_em": "2026-12-21T17:54:31.440Z",
+ "verificado_em": "2026-12-21T18:35:25.922Z",
  "itens": {
   "Página do chat": {
    "ok": true,
@@ -37,15 +37,15 @@
    "evidencia": "turno-ativo"
   },
   "Bateria do cérebro": {
+   "ok": false,
+   "falhas": 1,
+   "causa": "bateria-atrasada"
+  },
+  "Boletim de falhas": {
    "ok": true,
    "falhas": 0,
    "causa": "saudavel",
-   "evidencia": "bateria-recem-executada"
-  },
-  "Boletim de falhas": {
-   "ok": false,
-   "falhas": 1,
-   "causa": "boletim-atrasado"
+   "evidencia": "boletim-recente"
   },
   "itch Ceifalume": {
    "ok": true,
@@ -57,7 +57,7 @@
    "ok": true,
    "falhas": 0,
    "causa": "saudavel",
-   "evidencia": "pagina-respondendo"
+   "evidencia": "checagem-limitada"
   },
   "GitHub API": {
    "ok": false,
@@ -127,8 +127,8 @@
   }
  },
  "recuperacoes": {
-  "boletim": {
-   "ultima_tentativa_em": "2026-12-21T17:54:31.440Z"
+  "exame": {
+   "ultima_tentativa_em": "2026-12-21T18:35:25.922Z"
   }
  }
 }
