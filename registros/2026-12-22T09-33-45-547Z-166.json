@@ -1,0 +1,25 @@
+{
+  "quando": "2026-12-22T09:33:45.547Z",
+  "origem": "ao-vivo",
+  "pr": 166,
+  "sha": "b874d7e5092aefc647a79b5dbb5849971212ce37",
+  "mesclada": false,
+  "mergeSha": null,
+  "titulo": "Evita duplicação Telegram após falha ambígua de envio",
+  "barreira": "success",
+  "arquivos": [
+    "tools/telegram-chat.js",
+    "tools/testes/telegram.js"
+  ],
+  "essenciais": [
+    "tools/telegram-chat.js"
+  ],
+  "hoje": {
+    "decidiria": "recusar",
+    "motivo": "fora da faixa: tools/telegram-chat.js, tools/testes/telegram.js"
+  },
+  "degrau4": {
+    "decidiria": "recusar",
+    "motivo": "fora até da faixa hipotética: tools/telegram-chat.js"
+  }
+}
