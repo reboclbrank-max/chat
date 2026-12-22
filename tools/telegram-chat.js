@@ -108,11 +108,19 @@ function criaTelegram(opcoes) {
   const estado = { dono: undefined, tentativas: new Map(), avisados: new Set(), historico: [],
     leituras_ok: 0, leituras_falhas: 0, ultimo_motivo: '' };
 
+  function falhaDeEntidadesHtml(e) {
+    return Number(e && e.codigo) === 400 && /(?:can't|cannot) parse entities|parse entities/i.test(String(e && e.message || ''));
+  }
   async function envia(chatId, texto, extra) {
     const blocos = pedacos(texto, 3800);
     for (const b of blocos) {
       try { await api('sendMessage', Object.assign({ chat_id: chatId, text: paraTelegramHtml(b), parse_mode: 'HTML', disable_web_page_preview: true }, extra || {})); }
-      catch (e) { await api('sendMessage', Object.assign({ chat_id: chatId, text: chat.semMarcacao(b), disable_web_page_preview: true }, extra || {})); }
+      catch (e) {
+        // Um timeout/reset pode ocorrer DEPOIS de o Telegram aceitar a mensagem. Só tentar
+        // novamente em texto puro quando a API confirmou rejeição por parse de entidades.
+        if (!falhaDeEntidadesHtml(e)) throw e;
+        await api('sendMessage', Object.assign({ chat_id: chatId, text: chat.semMarcacao(b), disable_web_page_preview: true }, extra || {}));
+      }
     }
   }
   function contexto() {

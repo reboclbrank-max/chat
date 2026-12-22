@@ -50,6 +50,35 @@ function confere(nome, cond) { total++; if (cond) ok++; console.log((cond ? '✔
   confere('formatação: negrito, código, lista, bloco e escape', paraTelegramHtml('**a** e `b`\n- item\n```\ncode <x>\n```') === '<b>a</b> e <code>b</code>\n• item\n<pre>code &lt;x&gt;</pre>');
   const p = pedacos('x'.repeat(5000) + '\n\n' + 'y'.repeat(3000), 3800);
   confere('mensagem longa é dividida (≤ 3800 por parte)', p.length >= 2 && p.every(s => s.length <= 3800));
+
+  async function simulaFalhaDeEnvio(erroPrimeiro) {
+    const tentativas = [], aceitas = [];
+    let primeira = true;
+    const bot = criaTelegram({ chat: chatFalso, token: 'TOKEN-FICTICIO', codigo: 'CODIGO-FICTICIO',
+      log: () => {}, lerDono: async () => 555,
+      api: async (metodo, corpo) => {
+        if (metodo !== 'sendMessage') return {};
+        tentativas.push(corpo);
+        if (primeira) {
+          primeira = false;
+          if (erroPrimeiro && erroPrimeiro.codigo === 400) return Promise.reject(erroPrimeiro);
+          // Fixture: o receptor aceitou a mensagem, mas a resposta ao cliente se perdeu.
+          aceitas.push(corpo);
+          throw erroPrimeiro;
+        }
+        aceitas.push(corpo);
+        return {};
+      }
+    });
+    let rejeitou = false;
+    try { await bot.trataAtualizacao(msg(555, { text: 'pergunta totalmente fictícia' })); }
+    catch (_) { rejeitou = true; }
+    return { tentativas, aceitas, rejeitou };
+  }
+  const perda = await simulaFalhaDeEnvio(Object.assign(new Error('timeout fictício'), { code: 'ETIMEDOUT' }));
+  confere('falha ambígua após aceitação não repete a mesma resposta', perda.rejeitou && perda.tentativas.length === 1 && perda.aceitas.length === 1);
+  const parse = await simulaFalhaDeEnvio(Object.assign(new Error("Bad Request: can't parse entities"), { codigo: 400 }));
+  confere('rejeição explícita de parse permite fallback plain uma vez', parse.tentativas.length === 2 && parse.tentativas[0].parse_mode === 'HTML' && !parse.tentativas[1].parse_mode && parse.aceitas.length === 1);
   console.log(ok + '/' + total + ' certos');
   if (ok !== total) process.exitCode = 1;
 })();
