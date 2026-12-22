@@ -1,8 +1,32 @@
 {
   "esquema": "qualidade-chat-v1",
-  "atualizado_em": "2026-12-21T20:10:47.030Z",
+  "atualizado_em": "2026-12-22T17:54:33.895Z",
   "aviso": "Histórico público sanitizado: IDs e placar, sem e-mails, destinos, respostas integrais ou segredos.",
   "baterias": [
+    {
+      "quando": "2026-12-22T17:54:33.895Z",
+      "amostra": "diaria-2026-12-22",
+      "banco": "v1",
+      "ids": [
+        51,
+        10,
+        9,
+        60,
+        57,
+        18,
+        16,
+        20,
+        49,
+        29
+      ],
+      "total": 10,
+      "certos": 8,
+      "mudos": 1,
+      "rotas": {
+        "frota": 8,
+        "ovhoss20": 1
+      }
+    },
     {
       "quando": "2026-12-21T20:10:47.030Z",
       "amostra": "diaria-2026-12-21",
@@ -711,30 +735,6 @@
       "rotas": {
         "frota": 3,
         "geografia local": 1,
-        "reserva": 6
-      }
-    },
-    {
-      "quando": "2026-11-28T18:43:36.332Z",
-      "amostra": "diaria-2026-11-28",
-      "banco": "v2",
-      "ids": [
-        100,
-        102,
-        119,
-        108,
-        104,
-        111,
-        116,
-        117,
-        106,
-        109
-      ],
-      "total": 10,
-      "certos": 10,
-      "mudos": 0,
-      "rotas": {
-        "frota": 4,
         "reserva": 6
       }
     }

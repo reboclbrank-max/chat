@@ -1,18 +1,18 @@
 {
   "esquema": "placar-capacidade-v2",
-  "gerado_em": "2026-12-21T20:10:47.373Z",
+  "gerado_em": "2026-12-22T17:54:34.310Z",
   "evidencia": {
     "fonte_estado": "estado/operacional",
     "tipo": "cobertura_estrutural_e_amostras",
     "autonomia_universal": false,
     "entrega_ponta_a_ponta": "nao_medida_por_este_indicador",
-    "vigia_observado_em": "2026-12-21T19:56:26.110Z",
-    "qualidade_observada_em": "2026-12-21T20:10:47.030Z",
+    "vigia_observado_em": "2026-12-22T17:30:26.383Z",
+    "qualidade_observada_em": "2026-12-22T17:54:33.895Z",
     "vigia_vigente": true,
     "qualidade_vigente": true
   },
   "aviso": "Indicador interno de cobertura; não é resultado observável do produto, não é teste de QI, consciência nem garantia de disponibilidade.",
-  "total_em_100": 88,
+  "total_em_100": 87,
   "canal_real": {
     "nivel": "reteste-controlado-verde",
     "texto": "última rodada controlada: 38/38 PASS; falha ampla anterior preservada: 37/38 PASS, 1 falha(s) (provas/teste-email-r3-2026-10-18-0211.md); ainda não mede satisfação humana; reteste focado de foto mais recente: PASS (amostra única, não substitui a rodada completa)",
@@ -52,8 +52,8 @@
     {
       "nome": "qualidade de respostas",
       "maximo": 20,
-      "pontos": 16,
-      "evidencia": "5 amostras rastreáveis, 39 questões distintas, média 78%, 8 rota(s) muda(s)",
+      "pontos": 15,
+      "evidencia": "5 amostras rastreáveis, 39 questões distintas, média 74%, 9 rota(s) muda(s)",
       "comoMelhorar": "manter amostras distintas, corrigir regressões e registrar falhas de rota"
     },
     {
@@ -97,7 +97,7 @@
     "itens_vigia_total": 23,
     "vigia_recente": true,
     "baterias": 5,
-    "media_bateria": 78,
+    "media_bateria": 74,
     "qualidade_rastreavel": true,
     "cobertura_questoes": 39,
     "respostas_auditadas": 50
