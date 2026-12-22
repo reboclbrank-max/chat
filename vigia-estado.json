@@ -1,5 +1,5 @@
 {
- "verificado_em": "2026-12-22T06:46:58.597Z",
+ "verificado_em": "2026-12-22T08:07:43.584Z",
  "itens": {
   "Página do chat": {
    "ok": true,
@@ -116,9 +116,9 @@
    "causa": "rede-nostr"
   },
   "Gmail IMAP/SMTP": {
-   "ok": true,
-   "falhas": 0,
-   "causa": "saudavel"
+   "ok": false,
+   "falhas": 1,
+   "causa": "sonda-indisponivel"
   },
   "Caixa de e-mail": {
    "ok": true,
