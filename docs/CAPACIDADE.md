@@ -1,24 +1,24 @@
 # Placar de capacidade do Chat
 
-Atualizado: `2026-12-23T17:51:26.588Z`
+Atualizado: `2026-12-24T17:38:59.694Z`
 
 Fonte operacional: `estado/operacional`; cópias em `main` podem ser históricas.
 Esta nota combina cobertura estrutural e amostras; não mede entrega ponta a ponta nem autonomia universal.
-Vigia observado: 2026-12-23T17:12:00.964Z; qualidade observada: 2026-12-23T17:51:26.242Z.
+Vigia observado: 2026-12-24T16:31:35.353Z; qualidade observada: 2026-12-24T17:38:59.322Z.
 
-**Indicador interno: 86/100.** Indicador interno de cobertura; não é resultado observável do produto, não é teste de QI, consciência nem garantia de disponibilidade.
+**Indicador interno: 87/100.** Indicador interno de cobertura; não é resultado observável do produto, não é teste de QI, consciência nem garantia de disponibilidade.
 **Estado do canal real (tráfego controlado):** última rodada controlada: 38/38 PASS; falha ampla anterior preservada: 37/38 PASS, 1 falha(s) (provas/teste-email-r3-2026-10-18-0211.md); ainda não mede satisfação humana; reteste focado de foto mais recente: PASS (amostra única, não substitui a rodada completa).
 
 | Dimensão | Pontos | Evidência |
 |---|---:|---|
-| qualidade de respostas | 14/20 | 5 amostras rastreáveis, 40 questões distintas, média 72%, 9 rota(s) muda(s) |
+| qualidade de respostas | 15/20 | 5 amostras rastreáveis, 34 questões distintas, média 74%, 7 rota(s) muda(s) |
 | confiabilidade observada | 12/20 | 11/23 itens OK; vigia recente |
 | resiliência e recuperação | 15/15 | vigia=sim, continuidade=sim, barreira=sim |
 | uso seguro de ferramentas | 15/15 | e-mail+Telegram=sim, pesquisa=sim, navegador público=sim |
 | autonomia verificável | 15/15 | bateria=sim, vigia=sim, testes=sim |
 | pesquisa e criatividade aplicada | 15/15 | fontes públicas=sim, web isolada=sim, experimentação=sim |
 
-Medição de qualidade rastreável: 50 respostas auditadas em 40 questões distintas.
+Medição de qualidade rastreável: 50 respostas auditadas em 34 questões distintas.
 
 ## Próximas melhorias guiadas por sinal
 - confiabilidade observada: tratar os itens vermelhos do vigia antes de aumentar a cadência

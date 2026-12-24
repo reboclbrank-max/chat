@@ -3,6 +3,7 @@
 Banco v1/v2 público · 10 questões por amostra · 3 rodadas × 3 rotas (frota→reserva→omni) · 🔇=infraestrutura muda, não erro de cérebro.
 Cada amostra tem identificador e IDs no `qualidade-historico.json`; reexecução da mesma amostra substitui o registro, não infla a evidência.
 
+- 2026-12-24 17:38 UTC — 8/10 (mudos: 0) · amostra: diaria-2026-12-24 · banco: v1
 - 2026-12-23 17:51 UTC — 9/10 (mudos: 0) · amostra: diaria-2026-12-23 · banco: v1
 - 2026-12-22 17:54 UTC — 8/10 (mudos: 1) · amostra: diaria-2026-12-22 · banco: v1
 - 2026-12-21 20:10 UTC — 7/10 (mudos: 3) · amostra: diaria-2026-12-21 · banco: v1
@@ -110,4 +111,4 @@ Cada amostra tem identificador e IDs no `qualidade-historico.json`; reexecução
 - 2026-10-13 21:00 UTC — 9/10 (mudos: 0)
 - 2026-10-13 20:56 UTC — 5/10 (frota→reserva)
 
-**Curva (14 mais recentes):** 9/10 (mudos: 1) | 9/10 (mudos: 0) | 10/10 (mudos: 0) | 8/10 (mudos: 2) | 9/10 (mudos: 1) | 10/10 (mudos: 0) | 9/10 (mudos: 0) | 10/10 (mudos: 0) | 10/10 (mudos: 0) | 7/10 (mudos: 2) | 5/10 (mudos: 3) | 7/10 (mudos: 3) | 8/10 (mudos: 1) | 9/10 (mudos: 0)
+**Curva (14 mais recentes):** 9/10 (mudos: 0) | 10/10 (mudos: 0) | 8/10 (mudos: 2) | 9/10 (mudos: 1) | 10/10 (mudos: 0) | 9/10 (mudos: 0) | 10/10 (mudos: 0) | 10/10 (mudos: 0) | 7/10 (mudos: 2) | 5/10 (mudos: 3) | 7/10 (mudos: 3) | 8/10 (mudos: 1) | 9/10 (mudos: 0) | 8/10 (mudos: 0)
