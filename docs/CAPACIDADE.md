@@ -1,17 +1,17 @@
 # Placar de capacidade do Chat
 
-Atualizado: `2026-12-24T17:38:59.694Z`
+Atualizado: `2026-12-25T17:34:27.187Z`
 
 Fonte operacional: `estado/operacional`; cópias em `main` podem ser históricas.
 Esta nota combina cobertura estrutural e amostras; não mede entrega ponta a ponta nem autonomia universal.
-Vigia observado: 2026-12-24T16:31:35.353Z; qualidade observada: 2026-12-24T17:38:59.322Z.
+Vigia observado: 2026-12-25T16:56:44.075Z; qualidade observada: 2026-12-25T17:34:26.895Z.
 
 **Indicador interno: 87/100.** Indicador interno de cobertura; não é resultado observável do produto, não é teste de QI, consciência nem garantia de disponibilidade.
 **Estado do canal real (tráfego controlado):** última rodada controlada: 38/38 PASS; falha ampla anterior preservada: 37/38 PASS, 1 falha(s) (provas/teste-email-r3-2026-10-18-0211.md); ainda não mede satisfação humana; reteste focado de foto mais recente: PASS (amostra única, não substitui a rodada completa).
 
 | Dimensão | Pontos | Evidência |
 |---|---:|---|
-| qualidade de respostas | 15/20 | 5 amostras rastreáveis, 34 questões distintas, média 74%, 7 rota(s) muda(s) |
+| qualidade de respostas | 15/20 | 5 amostras rastreáveis, 34 questões distintas, média 76%, 4 rota(s) muda(s) |
 | confiabilidade observada | 12/20 | 11/23 itens OK; vigia recente |
 | resiliência e recuperação | 15/15 | vigia=sim, continuidade=sim, barreira=sim |
 | uso seguro de ferramentas | 15/15 | e-mail+Telegram=sim, pesquisa=sim, navegador público=sim |
