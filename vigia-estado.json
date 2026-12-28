@@ -1,5 +1,5 @@
 {
- "verificado_em": "2026-12-28T20:00:38.874Z",
+ "verificado_em": "2026-12-28T20:41:07.235Z",
  "itens": {
   "Página do chat": {
    "ok": true,
@@ -37,9 +37,10 @@
    "evidencia": "turno-ativo"
   },
   "Bateria do cérebro": {
-   "ok": false,
-   "falhas": 1,
-   "causa": "bateria-atrasada"
+   "ok": true,
+   "falhas": 0,
+   "causa": "saudavel",
+   "evidencia": "bateria-recem-executada"
   },
   "Boletim de falhas": {
    "ok": true,
@@ -124,11 +125,6 @@
    "falhas": 0,
    "causa": "saudavel",
    "evidencia": "caixa-sem-pendencia"
-  }
- },
- "recuperacoes": {
-  "exame": {
-   "ultima_tentativa_em": "2026-12-28T20:00:38.874Z"
   }
  }
 }
