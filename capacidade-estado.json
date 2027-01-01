@@ -1,13 +1,13 @@
 {
   "esquema": "placar-capacidade-v2",
-  "gerado_em": "2026-12-31T18:31:00.892Z",
+  "gerado_em": "2027-01-01T18:47:16.949Z",
   "evidencia": {
     "fonte_estado": "estado/operacional",
     "tipo": "cobertura_estrutural_e_amostras",
     "autonomia_universal": false,
     "entrega_ponta_a_ponta": "nao_medida_por_este_indicador",
-    "vigia_observado_em": "2026-12-31T17:57:41.065Z",
-    "qualidade_observada_em": "2026-12-31T18:31:00.559Z",
+    "vigia_observado_em": "2027-01-01T18:45:46.950Z",
+    "qualidade_observada_em": "2027-01-01T18:47:16.520Z",
     "vigia_vigente": true,
     "qualidade_vigente": true
   },
@@ -53,7 +53,7 @@
       "nome": "qualidade de respostas",
       "maximo": 20,
       "pontos": 18,
-      "evidencia": "5 amostras rastreáveis, 42 questões distintas, média 88%, 1 rota(s) muda(s)",
+      "evidencia": "5 amostras rastreáveis, 41 questões distintas, média 88%, 1 rota(s) muda(s)",
       "comoMelhorar": "manter amostras distintas, corrigir regressões e registrar falhas de rota"
     },
     {
@@ -99,7 +99,7 @@
     "baterias": 5,
     "media_bateria": 88,
     "qualidade_rastreavel": true,
-    "cobertura_questoes": 42,
+    "cobertura_questoes": 41,
     "respostas_auditadas": 50
   },
   "proximas_melhorias": [
